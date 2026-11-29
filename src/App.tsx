@@ -1,6 +1,5 @@
 import { useState, useEffect } from 'react';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
-import { useSwipeable } from 'react-swipeable';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import HomePage from './components/HomePage';
@@ -21,8 +20,6 @@ export default function App() {
   const [currentPage, setCurrentPage] = useState<'home' | 'search' | 'library' | 'diary' | 'profile' | 'reader'>('home');
   const [isChatOpen, setIsChatOpen] = useState(false);
 
-  const pagesOrder: Array<typeof currentPage> = ['home', 'search', 'library', 'reader', 'diary', 'profile'];
-
   const [books, setBooks] = useState<Book[]>(INITIAL_BOOKS);
   const [activeReaderBookId, setActiveReaderBookId] = useState<string | null>(null);
 
@@ -35,26 +32,6 @@ export default function App() {
   const handleReadBook = (bookId: string) => {
     setActiveReaderBookId(bookId);
     setCurrentPage('reader');
-  };
-
-  // Logic for opening Reader from Menu
-  const handleNextPage = () => {
-    const currentIndex = pagesOrder.indexOf(currentPage);
-    if (currentIndex < pagesOrder.length - 1) {
-      const nextPage = pagesOrder[currentIndex + 1];
-      if (nextPage === 'reader') {
-        handleOpenReaderFromMenu();
-      } else {
-        setCurrentPage(nextPage);
-      }
-    }
-  };
-
-  const handlePrevPage = () => {
-    const currentIndex = pagesOrder.indexOf(currentPage);
-    if (currentIndex > 0) {
-      setCurrentPage(pagesOrder[currentIndex - 1]);
-    }
   };
 
   const handleOpenReaderFromMenu = async () => {
@@ -126,19 +103,9 @@ export default function App() {
     }
   };
 
-  const handlers = useSwipeable({
-    onSwipedLeft: () => handleNextPage(),
-    onSwipedRight: () => handlePrevPage(),
-    preventScrollOnSwipe: true,
-    trackMouse: true
-  });
-
   return (
     <MotionConfig reducedMotion="user">
-      <div
-        {...handlers}
-        className="flex flex-col min-h-screen bg-surface selection:bg-primary-fixed/60 selection:text-primary"
-      >
+      <div className="app-shell flex flex-col min-h-screen bg-surface selection:bg-primary-fixed/60 selection:text-primary">
         <Navbar
           currentPage={currentPage}
           setCurrentPage={(page) => {

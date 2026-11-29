@@ -39,6 +39,12 @@
   }
 }
 
+html {
+  /* Keep vertical rubber-band from feeling like the page slips away */
+  overscroll-behavior-y: none;
+  height: 100%;
+}
+
 body {
   background-color: #fbf9f6; /* Tertiary Cream background */
   color: #1b1c1a;
@@ -46,6 +52,18 @@ body {
   scroll-behavior: smooth;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+  overscroll-behavior-y: none;
+  overscroll-behavior-x: none;
+  min-height: 100%;
+  /* Prefer vertical scrolling; avoid accidental horizontal browser gestures */
+  touch-action: pan-y;
+}
+
+#root,
+.app-shell {
+  min-height: 100%;
+  overscroll-behavior: none;
+  touch-action: pan-y;
 }
 
 .layout-wrapper {
