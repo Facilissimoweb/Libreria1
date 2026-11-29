@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { BookOpen, Sparkles, Mail, CheckCircle2, Bookmark, Heart, X, ArrowRight, Loader2, MessageCircle } from 'lucide-react';
+import { BookOpen, Sparkles, CheckCircle2, Bookmark, Heart, X, ArrowRight, Loader2, MessageCircle } from 'lucide-react';
 import { Book } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -43,32 +43,9 @@ export default function HomePage({ books, onNavigateToLibrary, onOpenChat }: Hom
   const { user, profile } = useAuth();
   const queryClient = useQueryClient();
   const [selectedBook, setSelectedBook] = useState<Book | null>(null);
-  const [email, setEmail] = useState('');
-  const [subscribed, setSubscribed] = useState(false);
-
-  // Hero Book
-  const heroBook: Book = {
-    id: 'hero-1',
-    title: 'Le Sottili Trame del Silenzio',
-    author: 'Elena Marini',
-    coverUrl: 'https://lh3.googleusercontent.com/aida-public/AB6AXuCSjp5S7cd6dh-SWWfR2_guQ_Zt2OAMk1xFeV9CS9TQbRiRt6RlqxjIga_JK96kC7N4M-9fAX9n4Sg_gOCHa-XAEAqaJuF82ps5ekmi9vu9jfd8JuaH_OGBa12rMHjsAiHFyYi7FzBHTKUI9lUvB4PYbiVsRH9740N487MV-PdOl6Pd0Miu6PQa1m0n7rnio2z7Ij7mlE41K1NiCs5UgoCV6WcF6bXFXh_KkLqyZ2BzcpHwmazF-coLjHleaw6wkMUPyoSJW2lQsXAt',
-    category: 'Romanzi',
-    description: 'Un\'esplorazione delicata e profonda degli spazi non detti tra le persone. Ambientato in un villaggio remoto delle Alpi, Marini dipinge un ritratto commovente della solitudine scelta come rifugio e della bellezza che si trova nell\'osservazione quieta del mondo.',
-    status: 'Da Leggere'
-  };
-
-  // Curated list "Dolci Consigli"
   const curatedBooks = books.filter(b => b.id.startsWith('dc-'));
-
-  const handleSubscribe = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (email.trim()) {
-      setSubscribed(true);
-      setTimeout(() => {
-        setEmail('');
-      }, 3000);
-    }
-  };
+  const heroBook = curatedBooks[0];
+  const recommendedBooks = curatedBooks.slice(1);
 
   const openBookDetails = (book: Book) => {
     setSelectedBook(book);
@@ -195,8 +172,11 @@ export default function HomePage({ books, onNavigateToLibrary, onOpenChat }: Hom
             <div className="space-y-2">
               <span className="flex items-center gap-2 font-sans font-semibold text-xs tracking-widest text-primary-container uppercase">
                 <Sparkles className="w-3.5 h-3.5 text-primary-container" />
-                Libro del Giorno
+                Un pensiero per te
               </span>
+              <p className="font-sans text-sm font-semibold tracking-widest text-secondary uppercase">
+                Buon compleanno, amore mio
+              </p>
               <h1 className="font-serif text-4xl md:text-5xl text-on-surface leading-tight font-medium">
                 {heroBook.title}
               </h1>
@@ -214,26 +194,26 @@ export default function HomePage({ books, onNavigateToLibrary, onOpenChat }: Hom
                 onClick={() => openBookDetails(heroBook)}
                 className="px-8 py-3.5 border border-secondary text-secondary rounded-full font-sans font-semibold text-sm tracking-wider uppercase hover:bg-secondary/5 transition-all duration-300 cursor-pointer"
               >
-                Apri Estratto
+                Scopri il libro
               </button>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Dolci Consigli (Curated Grid) */}
+      {/* Letture consigliate */}
       <section className="bg-surface-container-low/60 rounded-3xl py-12 md:py-20 px-6 md:px-12 max-w-7xl mx-auto player-shadow border border-surface-container/20">
         <div className="text-center mb-12 md:mb-16 space-y-2">
           <h2 className="font-serif text-3xl md:text-4xl text-on-surface font-medium">
-            Dolci Consigli
+            Voci giapponesi da scoprire
           </h2>
           <p className="font-sans text-sm md:text-base text-on-surface-variant/80 max-w-2xl mx-auto leading-relaxed">
-            Una selezione accurata di opere che nutrono l'anima, scelte per la loro capacità di trasportare il lettore in mondi di calma e riflessione.
+            Dalle storie più intime a quelle più inquiethe, una piccola selezione di autori che ami. Kazuo Ishiguro, nato a Nagasaki, è uno scrittore britannico.
           </p>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
-          {curatedBooks.map((book, index) => (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
+          {recommendedBooks.map((book, index) => (
             <motion.div 
               key={book.id}
               initial={{ opacity: 0, y: 20 }}
@@ -314,7 +294,7 @@ export default function HomePage({ books, onNavigateToLibrary, onOpenChat }: Hom
         </div>
       </section>
 
-      {/* Newsletter / Invitation */}
+      {/* Dedica di compleanno */}
       <section className="py-12 max-w-4xl mx-auto text-center">
         <div className="bg-surface-container-high/45 rounded-3xl p-8 md:p-12 space-y-6 shadow-sm border border-outline-variant/15 relative overflow-hidden">
           <div className="absolute -top-10 -right-10 w-40 h-40 bg-primary/5 rounded-full blur-2xl" />
@@ -322,60 +302,18 @@ export default function HomePage({ books, onNavigateToLibrary, onOpenChat }: Hom
           
           <div className="flex justify-center">
             <span className="p-3 bg-surface rounded-full text-primary shadow-sm">
-              <BookOpen className="w-7 h-7" />
+              <Sparkles className="w-7 h-7" />
             </span>
           </div>
 
           <div className="space-y-2">
             <h2 className="font-serif text-2xl md:text-3xl text-on-surface font-medium">
-              Unisciti al Santuario
+              Una biblioteca, scelta pensando a te
             </h2>
             <p className="font-sans text-sm text-on-surface-variant/80 max-w-md mx-auto leading-relaxed">
-              Iscriviti per ricevere una lettera settimanale con consigli di lettura, pensieri sulla vita contemplativa e aggiornamenti sul nostro rifugio silenzioso.
+              Ho immaginato questo piccolo spazio pensando a te, alle storie che ami e alla gioia di perderci insieme tra pagine nuove. Spero che ogni libro qui ti faccia sentire un po’ a casa. Buon compleanno: con tutto il mio amore.
             </p>
           </div>
-
-          <AnimatePresence mode="wait">
-            {!subscribed ? (
-              <motion.form 
-                onSubmit={handleSubscribe}
-                className="flex flex-col sm:flex-row gap-3 max-w-md mx-auto pt-4"
-              >
-                <input 
-                  type="email" 
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="La tua email..."
-                  required
-                  className="flex-1 px-5 py-3 rounded-full bg-surface-bright border border-outline-variant focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all placeholder:text-on-surface-variant/40 placeholder:italic font-sans text-sm"
-                />
-                <button 
-                  type="submit"
-                  className="px-8 py-3 bg-primary text-white rounded-full font-sans font-semibold text-sm tracking-wider uppercase hover:opacity-90 transition-all cursor-pointer shadow-sm flex items-center justify-center gap-2"
-                >
-                  <Mail className="w-4 h-4" />
-                  Sottoscrivi
-                </button>
-              </motion.form>
-            ) : (
-              <motion.div 
-                initial={{ opacity: 0, scale: 0.9 }}
-                animate={{ opacity: 1, scale: 1 }}
-                exit={{ opacity: 0 }}
-                className="flex flex-col items-center gap-2 text-primary pt-6"
-              >
-                <CheckCircle2 className="w-10 h-10 stroke-[2.5px]" />
-                <p className="font-sans font-semibold text-base">Benvenuta nel Santuario!</p>
-                <p className="font-sans text-xs text-on-surface-variant/70">Ti invieremo presto la nostra prima lettera poetica.</p>
-                <button 
-                  onClick={() => setSubscribed(false)}
-                  className="text-xs text-secondary hover:underline font-semibold mt-2 cursor-pointer"
-                >
-                  Iscrivi un'altra email
-                </button>
-              </motion.div>
-            )}
-          </AnimatePresence>
         </div>
       </section>
 
@@ -429,15 +367,10 @@ export default function HomePage({ books, onNavigateToLibrary, onOpenChat }: Hom
                 </div>
 
                 <div className="border-t border-surface-container-high pt-5 space-y-4">
-                  <h4 className="font-serif text-base text-on-surface font-semibold">Trama & Estratto</h4>
+                  <h4 className="font-serif text-base text-on-surface font-semibold">Trama e temi</h4>
                   <p className="font-sans text-sm text-on-surface-variant/80 leading-relaxed italic">
                     {selectedBook.description}
                   </p>
-                  
-                  {/* Beautiful Simulated Excerpt for deeper literary magic! */}
-                  <div className="bg-surface-container-low/40 p-4 rounded-lg border border-surface-container/30 font-sans text-sm text-on-surface-variant/90 leading-relaxed italic border-l-4 border-primary">
-                    «...la stanza conservava il silenzio delle prime ore del mattino. Tra le scaffalature in legno di larice, i piccoli respiri del chiaroscuro tracciavano un cammino trasparente. Lei guardò fuori dalla finestra: le cime stavano svelando il loro segreto d'argento alla notte appena trascorsa...»
-                  </div>
                 </div>
 
                 {/* Status Toggle & Library controls */}

@@ -130,38 +130,56 @@ export const INITIAL_BOOKS: Book[] = [
   // Dolci Consigli (Homepage Grid)
   {
     id: 'dc-1',
-    title: 'Oltre il Giardino',
-    author: 'Thomas Wright',
-    coverUrl: 'https://lh3.googleusercontent.com/aida-public/AB6AXuBeqFC2SQ_i-uzVYfhjpgQnFSmrrO2GnPxC2GTvl8K5vNmu-vI65xeZ0SglUOEfdHs848Ayc01p6mMoDcUJJiMItCrml1VqN338G-gN4rQ7PuAl-YZKajkc08RpTgb-DsDP-M0N2nIOWT6bW-6WGJ4ZItIUuYImogphLS28dSqrp1qI7i_IJWmpZIVqTyA59hhQTbW6BBLjujj0z026kRKgLodRD6ICbSK0CLia_QYbqF7jJVpYYUFz0MnoqTl7ME1-dCaa2t1JcTxn',
-    category: 'Filosofia',
-    description: 'Una riflessione pacata e straordinaria sul rapporto tra lo scorrere delle stagioni in un frutteto selvatico e i flussi interiori della contemplazione umana.',
+    title: 'La formula del professore',
+    author: 'Yōko Ogawa',
+    coverUrl: 'https://covers.openlibrary.org/b/id/6609000-L.jpg',
+    category: 'Romanzi',
+    description: 'Dopo un incidente, un professore di matematica conserva ricordi di soli ottanta minuti. Tra lui, la governante e suo figlio nasce un legame delicato, fatto di numeri, piccoli gesti e cura.',
     status: 'Da Leggere'
   },
   {
     id: 'dc-2',
-    title: 'L\'Eco dei Monti',
-    author: 'Clara Riva',
-    coverUrl: 'https://lh3.googleusercontent.com/aida-public/AB6AXuCQ95TNd8wzWitprXiSPlyrOBAvK8Fk3hRqRMfPIKe8mtf6DYxA2PRegr4--tYkCDRkSohzb1jW9dTG_NT3CGoiUiXqcjo6yxb00sdm0pRBXdt72kKUz4qrgLS6m-FAdOtZRfjwmo1Jy2PLZJWVzAfBJqI9e1mkGUvMdIfuxCOCXkOj14HhUtyqeU0LTGBGQ0BWpUd6enJDTopsNsi4rKDCVvixWu8BwLwSygMfuGGv1Od9winxe1OE64afZ7M-CT1WoYpFLt3nxjzA',
+    title: 'Blu quasi trasparente',
+    author: 'Ryū Murakami',
+    coverUrl: 'https://covers.openlibrary.org/b/id/4419947-L.jpg',
     category: 'Romanzi',
-    description: 'La storia delicata di tre generazioni che si incrociano tra le vette alpine, riscoprendo lettere custodite sotto le travi di una vecchia malga.',
+    description: 'Un romanzo urbano e volutamente crudo, che attraversa la disillusione e l’inquietudine di un gruppo di giovani nel Giappone degli anni Settanta. Una lettura intensa, dai temi adulti.',
     status: 'Da Leggere'
   },
   {
     id: 'dc-3',
-    title: 'Sussurri Antichi',
-    author: 'Marco Fabbri',
-    coverUrl: 'https://lh3.googleusercontent.com/aida-public/AB6AXuBIQolXXAWZtqUJayikpnqzbyHM2ZhDdHLfbrt6RzMFuGJnwX5tiujo8s93bHeHZ0oXrwZxyub8KeMlngTG1-8lHP3OGFuRv7W5RBfGYNqoiij50dLb9lsZw1EHpLTroMsaQAIo-Rtc31ZE298kNLezmhryVoHTueDxXxtBSjTIAPq9_84H6UZ8zB7_iegRcKjbICqrf3DLxNoZEiUw51ucclO_J9iLAsYbvjmrWFXNXnMUz1471fX3mv-A1CwvSO4Gip_6fY7A6Ocl',
-    category: 'Filosofia',
-    description: 'Estratti e insegnamenti tramandati da sottomissivi testi di saggezza mediterranea riconsiderati sotto la lente pacifica del vivere moderno.',
+    title: 'Non lasciarmi',
+    author: 'Kazuo Ishiguro',
+    coverUrl: 'https://covers.openlibrary.org/b/id/1047334-L.jpg',
+    category: 'Romanzi',
+    description: 'In un collegio inglese, Kathy ripercorre l’amicizia, l’amore e le scelte che hanno segnato la vita di tre compagni. Un racconto malinconico sulla memoria e su ciò che ci rende umani.',
     status: 'Da Leggere'
   },
   {
     id: 'dc-4',
-    title: 'Luce d\'Inverno',
-    author: 'Sofia Conti',
-    coverUrl: 'https://lh3.googleusercontent.com/aida-public/AB6AXuDXOFa3vnwx8V628g_89Nz-_tZC7uRzlAp_7IytiIemcp1GRXpX8YnpClKM3tX1ZWYU6Fl6xvbGXIHimIYcxvisq7n-nccJhcMANvwyDeXYf-dwUEG-qUD4X_NiTZz_gdNptN5wG05XTWwkbX2DhEeHerxZL7XlF-gOpNIjJG1lAJEzvKJXBBiBz8RqIul2ZPm6gQL9HxKTJzifaTs1s4PPgfSIM5orNcIPgd4dgdj5H-4gaypAiMU9TQ-9PafcCqNZqsViM-C8ZZH8',
-    category: 'Poesia',
-    description: 'Una raccolta di liriche sul freddo, la brina del primo mattino e l\'ispirazione sottile celata nei piccoli gesti di calore domestico.',
+    title: 'Seni e uova',
+    author: 'Mieko Kawakami',
+    coverUrl: 'https://covers.openlibrary.org/b/id/10142118-L.jpg',
+    category: 'Romanzi',
+    description: 'Due sorelle, una figlia e il desiderio di scegliere per sé: un romanzo contemporaneo che esplora corpo, maternità e legami familiari nella Tokyo di oggi.',
+    status: 'Da Leggere'
+  },
+  {
+    id: 'dc-5',
+    title: 'La donna dalla gonna viola',
+    author: 'Natsuko Imamura',
+    coverUrl: 'https://covers.openlibrary.org/b/id/11371899-L.jpg',
+    category: 'Romanzi',
+    description: 'A Tokyo, una narratrice osserva da lontano una donna solitaria. Un racconto originale sull’isolamento, le apparenze e il desiderio di essere viste.',
+    status: 'Da Leggere'
+  },
+  {
+    id: 'dc-6',
+    title: 'Le ricette della signora Toku',
+    author: 'Durian Sukegawa',
+    coverUrl: 'https://covers.openlibrary.org/b/id/8155115-L.jpg',
+    category: 'Romanzi',
+    description: 'L’incontro tra Sentaro, che prepara dorayaki, e l’anziana Tokue trasforma una piccola bottega in un luogo di ascolto, cura e nuove possibilità.',
     status: 'Da Leggere'
   }
 ];
