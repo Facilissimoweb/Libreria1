@@ -10,6 +10,7 @@ import { BookService, DiaryService } from '../utils/database';
 import { useAuth } from '../context/AuthContext';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { AIProvider } from '../utils/aiProvider';
+import { getBuyLinks } from '../utils/buyLinks';
 
 interface SearchPageProps {
   books: Book[];
@@ -632,6 +633,31 @@ export default function SearchPage({ books }: SearchPageProps) {
                     )}
                   </p>
                 )}
+                <div className="border-t pt-5 space-y-3">
+                  <p className="font-sans text-xs text-on-surface-variant/80 leading-relaxed">
+                    Dove acquistarlo (cataloghi commerciali — si apre il negozio, non Rù)
+                    {selectedBookDetail.isbn ? ` · ISBN ${selectedBookDetail.isbn}` : ''}:
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {getBuyLinks({
+                      title: selectedBookDetail.title,
+                      author: selectedBookDetail.author,
+                      isbn: selectedBookDetail.isbn,
+                    }).map((link) => (
+                      <a
+                        key={link.id}
+                        href={link.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title={link.hint}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-surface-container-high bg-white px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-on-surface-variant hover:border-primary hover:text-primary transition"
+                      >
+                        {link.label}
+                        <ExternalLink className="w-2.5 h-2.5" />
+                      </a>
+                    ))}
+                  </div>
+                </div>
                 <div className="border-t pt-5 flex justify-between items-center">
                   {selectedBookDetail.source === 'Local' || isBookInLibrary(selectedBookDetail.title, selectedBookDetail.author) ? (
                     <div className="flex items-center gap-2 text-green-600 font-sans font-bold text-[10px] uppercase tracking-widest">

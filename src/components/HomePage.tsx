@@ -11,6 +11,7 @@ import {
   Globe,
   ExternalLink,
   Search,
+  ShoppingBag,
 } from 'lucide-react';
 import { Book } from '../types';
 import { CURATED_HOME_BOOKS } from '../data';
@@ -18,6 +19,7 @@ import { useAuth } from '../context/AuthContext';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { BookService } from '../utils/database';
 import { BookSearchService, ExternalBook } from '../utils/bookSearch';
+import { getBuyLinks } from '../utils/buyLinks';
 
 interface HomePageProps {
   books: Book[];
@@ -58,6 +60,7 @@ export default function HomePage({ onNavigateToLibrary, onOpenChat }: HomePagePr
   const [selectedBook, setSelectedBook] = useState<Book | null>(null);
   const [matches, setMatches] = useState<ExternalBook[]>([]);
   const [activeMatch, setActiveMatch] = useState<ExternalBook | null>(null);
+  const [commerceIsbn, setCommerceIsbn] = useState<string | undefined>(undefined);
   const [isResolving, setIsResolving] = useState(false);
   const [resolveError, setResolveError] = useState<string | null>(null);
 
@@ -73,6 +76,7 @@ export default function HomePage({ onNavigateToLibrary, onOpenChat }: HomePagePr
     setSelectedBook(null);
     setMatches([]);
     setActiveMatch(null);
+    setCommerceIsbn(undefined);
     setResolveError(null);
     setIsResolving(false);
   };
@@ -99,11 +103,19 @@ export default function HomePage({ onNavigateToLibrary, onOpenChat }: HomePagePr
       setResolveError(null);
       setMatches([]);
       setActiveMatch(null);
+      setCommerceIsbn(undefined);
       try {
         const found = await BookSearchService.resolveSuggestion(selectedBook.title, selectedBook.author);
         if (cancelled) return;
         setMatches(found);
         setActiveMatch(found[0] ?? null);
+        const isbnFromMatch = found.find((book) => book.isbn)?.isbn;
+        if (isbnFromMatch) {
+          setCommerceIsbn(isbnFromMatch);
+        } else {
+          const meta = await BookSearchService.lookupCommerceMeta(selectedBook.title, selectedBook.author);
+          if (!cancelled) setCommerceIsbn(meta.isbn);
+        }
         if (found.length === 0) {
           setResolveError('Nessuna corrispondenza nelle fonti al momento. Puoi comunque salvare la scheda in Libreria.');
         }
@@ -226,6 +238,14 @@ export default function HomePage({ onNavigateToLibrary, onOpenChat }: HomePagePr
       (activeMatch ? isBookInLibrary(activeMatch.title, activeMatch.author) : false)
     : false;
   const isSaving = importMutation.isPending || saveSuggestionCardMutation.isPending;
+  const buyLinks = selectedBook
+    ? getBuyLinks({
+        title: activeMatch?.title || selectedBook.title,
+        author: activeMatch?.author || selectedBook.author,
+        isbn: activeMatch?.isbn || commerceIsbn,
+      })
+    : [];
+  const shownIsbn = activeMatch?.isbn || commerceIsbn;
 
   return (
     <motion.div
@@ -597,6 +617,33 @@ export default function HomePage({ onNavigateToLibrary, onOpenChat }: HomePagePr
                       )}
                     </>
                   )}
+                </div>
+
+                <div className="border-t border-surface-container-high pt-5 space-y-3">
+                  <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-on-surface-variant/70">
+                    <ShoppingBag className="w-3.5 h-3.5" />
+                    Dove acquistarlo
+                  </div>
+                  <p className="font-sans text-xs text-on-surface-variant/80 leading-relaxed">
+                    Apro i cataloghi cartacei/online (Mondadori, IBS, Feltrinelli, Amazon) così puoi verificare se
+                    c’è un’edizione da comprare. Non è un acquisto dentro Rù: ti porta al negozio.
+                    {shownIsbn ? ` ISBN: ${shownIsbn}.` : ''}
+                  </p>
+                  <div className="flex flex-wrap gap-2">
+                    {buyLinks.map((link) => (
+                      <a
+                        key={link.id}
+                        href={link.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title={link.hint}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-surface-container-high bg-white px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-on-surface-variant hover:border-primary hover:text-primary transition cursor-pointer"
+                      >
+                        {link.label}
+                        <ExternalLink className="w-2.5 h-2.5" />
+                      </a>
+                    ))}
+                  </div>
                 </div>
 
                 <div className="border-t border-surface-container-high pt-5 flex flex-wrap gap-3 justify-between items-center">
