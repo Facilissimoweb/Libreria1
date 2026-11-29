@@ -99,7 +99,7 @@ export default function RuChat() {
       console.error("AI Error:", error);
       setMessages(prev => [...prev, {
         role: 'assistant',
-        content: `Rù ha avuto un momento di riflessione troppo profondo (${error.message}). Verifica le tue chiavi API nell'Area Personale.`
+        content: `Rù ha avuto un momento di riflessione troppo profondo (${error.message}).`
       }]);
     } finally {
       setIsLoading(false);

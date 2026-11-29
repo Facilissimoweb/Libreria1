@@ -714,6 +714,11 @@ GRANT ALL ON TABLE bookmarks TO authenticated;`}
             {activeTab === 'api' && (
               <div className="space-y-6">
                  <h2 className="font-serif text-2xl font-semibold">Chiavi API</h2>
+                 <p className="text-xs text-on-surface-variant">
+                   La chat Rù usa Gemini 3.5 Flash-Lite con la quota gratuita disponibile. Configura
+                   {' '}<code>GEMINI_API_KEY</code> come variabile privata nelle impostazioni Vercel; non inserirla
+                   qui e non usare il prefisso <code>VITE_</code>.
+                 </p>
                  <div className="space-y-4">
                    {apiKeys.map(key => (
                      <div key={key.envVar} className="border p-4 rounded-xl space-y-2">

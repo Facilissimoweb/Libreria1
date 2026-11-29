@@ -18,9 +18,11 @@ View your app in AI Studio: https://ai.studio/apps/939035cf-4bd6-4efd-9987-f4bbc
 2. Copia [.env.example](.env.example) in `.env.local` e configura:
    - `VITE_SUPABASE_URL`
    - `VITE_SUPABASE_ANON_KEY`
-   - `GEMINI_API_KEY` oppure le chiavi indicate nel file
+   - `GEMINI_API_KEY` per la chat Rù (chiave server-side; non usare il prefisso `VITE_`)
 3. Run the app:
    `npm run dev`
+
+In Vercel, configura `GEMINI_API_KEY` in Environment Variables per Production e Preview. La chat usa Gemini 3.5 Flash-Lite; la quota gratuita ha limiti e Google può usare i contenuti per migliorare i propri prodotti. Le richieste passano da `/api/chat`, quindi la chiave non viene inviata al browser.
 
 ## Configurazione Supabase
 

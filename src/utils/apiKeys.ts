@@ -95,22 +95,10 @@ export const ApiKeyManager = {
   listKeys: (): ApiKeyStructure[] => {
     return [
       ApiKeyManager.getDetails(
-        'Gemini AI Key',
-        'GEMINI_API_KEY',
-        'Generazione di riassunti e assistente letterario intelligente.',
-        'La chiave ufficiale di Google per accedere ai modelli Gemini 2.5/1.5.'
-      ),
-      ApiKeyManager.getDetails(
         'DeepL Translation Key',
         'DEEPL_API_KEY',
         'Traduzione istantanea di brani e annotazioni.',
         'Consente di tradurre qualsiasi testo o parola difficile in oltre 30 lingue.'
-      ),
-      ApiKeyManager.getDetails(
-        'Groq Chat Key',
-        'GROQ_API_KEY',
-        'Motore di inferenza per la chat Rù.',
-        'Chiave dedicata alle conversazioni con l\'assistente.'
       ),
       ApiKeyManager.getDetails(
         'Google Books API Key',

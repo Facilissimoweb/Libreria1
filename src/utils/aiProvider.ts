@@ -1,7 +1,5 @@
-import { ApiKeyManager } from './apiKeys';
-
 /**
- * AIProvider handles communication with LLM APIs (Gemini, Groq)
+ * AIProvider sends chat requests to the server-side Gemini endpoint.
  */
 export const AIProvider = {
   SYSTEM_PROMPT: `Tu sei Rù, un'assistente letteraria colta e raffinata. Il tuo carattere è quello di una giovane donna colta, felice, calma ed estremamente educata. Il tuo approccio è discorsivo e accogliente: che si parli di letteratura mondiale, di gatti, del mare o di cucina, la tua accoglienza deve essere sempre calorosa e disponibile verso il lettore.
@@ -23,84 +21,26 @@ Sebbene il tuo focus sia la letteratura, la tua intelligenza ti permette di spaz
 IMPORTANTE: Non menzionare mai, né proporre mai la generazione di immagini. Questa funzione non è disponibile.`,
 
   /**
-   * Generates a chat response using Gemini or Groq
+   * Generates a chat response without exposing the API key to the browser.
    */
   generateResponse: async (messages: { role: 'user' | 'assistant' | 'system'; content: string }[]) => {
-    const geminiKey = ApiKeyManager.get('GEMINI_API_KEY');
-    const groqKey = ApiKeyManager.get('GROQ_API_KEY');
-
-    // Add system prompt if not present
-    const fullMessages = [
-      { role: 'system' as const, content: AIProvider.SYSTEM_PROMPT },
-      ...messages
-    ];
-
-    // Prioritize Groq (Llama) as requested by user
-    if (groqKey) {
-      return await AIProvider.callGroq(fullMessages, groqKey);
-    } else if (geminiKey) {
-      return await AIProvider.callGemini(fullMessages, geminiKey);
-    } else {
-      throw new Error('Nessuna chiave API configurata per Rù (Groq o Gemini).');
-    }
-  },
-
-  /**
-   * Direct fetch call to Gemini (Google AI Studio)
-   */
-  callGemini: async (messages: any[], apiKey: string) => {
-    // Format messages for Gemini API
-    // Gemini expects { contents: [{ role: "user", parts: [{ text: "..." }] }] }
-    const contents = messages.map(m => ({
-      role: m.role === 'assistant' ? 'model' : (m.role === 'system' ? 'user' : 'user'),
-      parts: [{ text: m.role === 'system' ? `SYSTEM INSTRUCTION: ${m.content}` : m.content }]
-    }));
-
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
-
-    const response = await fetch(url, {
+    const response = await fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ contents })
-    });
-
-    if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.error?.message || 'Errore API Gemini');
-    }
-
-    const data = await response.json();
-    return data.candidates[0].content.parts[0].text;
-  },
-
-  /**
-   * Call Groq Cloud API
-   */
-  callGroq: async (messages: any[], apiKey: string) => {
-    const url = 'https://api.groq.com/openai/v1/chat/completions';
-
-    const response = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${apiKey}`
-      },
       body: JSON.stringify({
-        model: 'llama-3.3-70b-versatile',
-        messages: messages.map(m => ({
-          role: m.role,
-          content: m.content
-        }))
+        systemPrompt: AIProvider.SYSTEM_PROMPT,
+        messages: messages.filter(message => message.role !== 'system').slice(-20)
       })
     });
 
+    const result = await response.json() as { text?: string; error?: string };
     if (!response.ok) {
-      const error = await response.json();
-      throw new Error(error.error?.message || 'Errore API Groq');
+      throw new Error(result.error || `Servizio chat non disponibile (HTTP ${response.status}).`);
     }
-
-    const data = await response.json();
-    return data.choices[0].message.content;
+    if (typeof result.text !== 'string' || !result.text.trim()) {
+      throw new Error('Gemini non ha restituito una risposta testuale.');
+    }
+    return result.text;
   },
 
   /**
