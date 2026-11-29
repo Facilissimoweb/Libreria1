@@ -127,7 +127,10 @@ export const INITIAL_BOOKS: Book[] = [
     status: 'Letti'
   },
 
-  // Dolci Consigli (Homepage Grid)
+];
+
+/** Homepage showcase: editorial suggestions resolved against real catalogs on open. */
+export const CURATED_HOME_BOOKS: Book[] = [
   {
     id: 'dc-1',
     title: 'La formula del professore',
@@ -135,7 +138,7 @@ export const INITIAL_BOOKS: Book[] = [
     coverUrl: 'https://covers.openlibrary.org/b/id/6609000-L.jpg',
     category: 'Romanzi',
     description: 'Dopo un incidente, un professore di matematica conserva ricordi di soli ottanta minuti. Tra lui, la governante e suo figlio nasce un legame delicato, fatto di numeri, piccoli gesti e cura.',
-    status: 'Da Leggere'
+    sourceType: 'external',
   },
   {
     id: 'dc-2',
@@ -144,7 +147,7 @@ export const INITIAL_BOOKS: Book[] = [
     coverUrl: 'https://covers.openlibrary.org/b/id/4419947-L.jpg',
     category: 'Romanzi',
     description: 'Un romanzo urbano e volutamente crudo, che attraversa la disillusione e l’inquietudine di un gruppo di giovani nel Giappone degli anni Settanta. Una lettura intensa, dai temi adulti.',
-    status: 'Da Leggere'
+    sourceType: 'external',
   },
   {
     id: 'dc-3',
@@ -153,7 +156,7 @@ export const INITIAL_BOOKS: Book[] = [
     coverUrl: 'https://covers.openlibrary.org/b/id/1047334-L.jpg',
     category: 'Romanzi',
     description: 'In un collegio inglese, Kathy ripercorre l’amicizia, l’amore e le scelte che hanno segnato la vita di tre compagni. Un racconto malinconico sulla memoria e su ciò che ci rende umani.',
-    status: 'Da Leggere'
+    sourceType: 'external',
   },
   {
     id: 'dc-4',
@@ -162,7 +165,7 @@ export const INITIAL_BOOKS: Book[] = [
     coverUrl: 'https://covers.openlibrary.org/b/id/10142118-L.jpg',
     category: 'Romanzi',
     description: 'Due sorelle, una figlia e il desiderio di scegliere per sé: un romanzo contemporaneo che esplora corpo, maternità e legami familiari nella Tokyo di oggi.',
-    status: 'Da Leggere'
+    sourceType: 'external',
   },
   {
     id: 'dc-5',
@@ -171,7 +174,7 @@ export const INITIAL_BOOKS: Book[] = [
     coverUrl: 'https://covers.openlibrary.org/b/id/11371899-L.jpg',
     category: 'Romanzi',
     description: 'A Tokyo, una narratrice osserva da lontano una donna solitaria. Un racconto originale sull’isolamento, le apparenze e il desiderio di essere viste.',
-    status: 'Da Leggere'
+    sourceType: 'external',
   },
   {
     id: 'dc-6',
@@ -180,8 +183,8 @@ export const INITIAL_BOOKS: Book[] = [
     coverUrl: 'https://covers.openlibrary.org/b/id/8155115-L.jpg',
     category: 'Romanzi',
     description: 'L’incontro tra Sentaro, che prepara dorayaki, e l’anziana Tokue trasforma una piccola bottega in un luogo di ascolto, cura e nuove possibilità.',
-    status: 'Da Leggere'
-  }
+    sourceType: 'external',
+  },
 ];
 
 export const INITIAL_NOTES: PersonalNote[] = [
