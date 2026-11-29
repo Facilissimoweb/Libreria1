@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import { useSwipeable } from 'react-swipeable';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
@@ -134,46 +134,48 @@ export default function App() {
   });
 
   return (
-    <div
-      {...handlers}
-      className="flex flex-col min-h-screen bg-surface selection:bg-primary-fixed/60 selection:text-primary"
-    >
-      <Navbar 
-        currentPage={currentPage}
-        setCurrentPage={(page) => {
-          if (page === 'reader') {
-            handleOpenReaderFromMenu();
-          } else {
-            setCurrentPage(page);
-          }
-        }}
-      />
+    <MotionConfig reducedMotion="user">
+      <div
+        {...handlers}
+        className="flex flex-col min-h-screen bg-surface selection:bg-primary-fixed/60 selection:text-primary"
+      >
+        <Navbar
+          currentPage={currentPage}
+          setCurrentPage={(page) => {
+            if (page === 'reader') {
+              handleOpenReaderFromMenu();
+            } else {
+              setCurrentPage(page);
+            }
+          }}
+        />
 
-      <main className="flex-grow pb-20 md:pb-8 layout-wrapper">
-        <AnimatePresence mode="wait">
-          <motion.div
-            key={currentPage}
-            initial={{ opacity: 0, x: 20 }}
-            animate={{ opacity: 1, x: 0 }}
-            exit={{ opacity: 0, x: -20 }}
-            transition={{ duration: 0.3, ease: 'easeInOut' }}
-            className="w-full"
-          >
-            {renderActivePage()}
-          </motion.div>
-        </AnimatePresence>
-      </main>
+        <main className="flex-grow pb-20 md:pb-8 layout-wrapper">
+          <AnimatePresence mode="wait">
+            <motion.div
+              key={currentPage}
+              initial={{ opacity: 0, y: 8 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
+              className="w-full"
+            >
+              {renderActivePage()}
+            </motion.div>
+          </AnimatePresence>
+        </main>
 
-      <Footer onNavigate={setCurrentPage} />
-      <RuChat
-        isOpen={isChatOpen}
-        onOpen={() => setIsChatOpen(true)}
-        onClose={() => setIsChatOpen(false)}
-        onNavigateToProfile={() => {
-          setIsChatOpen(false);
-          setCurrentPage('profile');
-        }}
-      />
-    </div>
+        <Footer onNavigate={setCurrentPage} />
+        <RuChat
+          isOpen={isChatOpen}
+          onOpen={() => setIsChatOpen(true)}
+          onClose={() => setIsChatOpen(false)}
+          onNavigateToProfile={() => {
+            setIsChatOpen(false);
+            setCurrentPage('profile');
+          }}
+        />
+      </div>
+    </MotionConfig>
   );
 }

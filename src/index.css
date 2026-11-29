@@ -29,6 +29,8 @@
 
 :root {
   --header-height: 100px;
+  --motion-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-duration: 360ms;
 }
 
 @media (max-width: 768px) {
@@ -90,5 +92,48 @@ body {
 .soft-glow-hover:hover {
   box-shadow: 0 10px 30px -5px rgba(83, 98, 79, 0.1);
   transform: translateY(-2px);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  button:not(:disabled),
+  a[href],
+  [role="button"] {
+    transition-timing-function: var(--motion-ease);
+  }
+
+  button:not(:disabled):active,
+  [role="button"]:active {
+    scale: 0.985;
+  }
+
+  a[href]:active {
+    scale: 0.99;
+  }
+
+  .book-shadow,
+  .player-shadow {
+    transition: box-shadow var(--motion-duration) var(--motion-ease);
+  }
+
+  .book-shadow:hover,
+  .player-shadow:hover {
+    box-shadow: 0 18px 38px rgba(83, 98, 79, 0.14);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html,
+  body {
+    scroll-behavior: auto !important;
+  }
+
+  button:not(:disabled),
+  a[href],
+  [role="button"],
+  .book-shadow,
+  .player-shadow {
+    transition-duration: 1ms !important;
+    transition-delay: 0ms !important;
+  }
 }
 
