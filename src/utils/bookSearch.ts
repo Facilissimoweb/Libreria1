@@ -4,6 +4,7 @@ import { ApiKeyManager } from './apiKeys';
 export interface ExternalBook extends Book {
   source: 'OpenLibrary' | 'ProjectGutenberg' | 'GoogleBooks' | 'Local' | 'InternetArchive' | 'Wikisource' | 'LiberLiber';
   externalUrl?: string;
+  isbn?: string;
   downloadSource?: {
     provider: 'ProjectGutenberg' | 'Wikisource' | 'LiberLiber';
     url?: string;
@@ -12,6 +13,15 @@ export interface ExternalBook extends Book {
     licenseUrl?: string;
   };
 }
+
+const pickIsbn = (...candidates: Array<string | undefined | null>) => {
+  for (const value of candidates) {
+    if (!value) continue;
+    const cleaned = String(value).replace(/[^0-9Xx]/g, '');
+    if (cleaned.length === 13 || cleaned.length === 10) return cleaned.toUpperCase();
+  }
+  return undefined;
+};
 
 const MAX_IMPORTED_TEXT_BYTES = 20 * 1024 * 1024;
 const WIKISOURCE_API = 'https://it.wikisource.org/w/api.php';
@@ -83,7 +93,8 @@ export const BookSearchService = {
         category: 'Romanzi',
         description: doc.first_sentence ? doc.first_sentence[0] : `Un'opera affascinante catalogata in Open Library.`,
         source: 'OpenLibrary' as const,
-        externalUrl: `https://openlibrary.org${doc.key}`
+        externalUrl: `https://openlibrary.org${doc.key}`,
+        isbn: pickIsbn(doc.isbn?.[0], doc.isbn_13?.[0], doc.isbn_10?.[0]),
       }));
     } catch (error) {
       console.error("OpenLibrary search error:", error);
@@ -360,6 +371,9 @@ export const BookSearchService = {
 
       return data.items.map((item: any) => {
         const info = item.volumeInfo;
+        const industry = Array.isArray(info.industryIdentifiers) ? info.industryIdentifiers : [];
+        const isbn13 = industry.find((entry: any) => entry.type === 'ISBN_13')?.identifier;
+        const isbn10 = industry.find((entry: any) => entry.type === 'ISBN_10')?.identifier;
         return {
           id: `gb-${item.id}`,
           title: info.title,
@@ -368,13 +382,42 @@ export const BookSearchService = {
           category: info.categories ? info.categories[0] : 'Romanzi',
           description: info.description ? (info.description.substring(0, 200) + '...') : 'Nessuna descrizione disponibile.',
           source: 'GoogleBooks' as const,
-          externalUrl: info.infoLink
+          externalUrl: info.infoLink,
+          isbn: pickIsbn(isbn13, isbn10),
         };
       });
     } catch (error) {
       console.error("Google Books search error:", error);
       return [];
     }
+  },
+
+  /**
+   * Best-effort ISBN / commerce metadata for buy links on Italian retailers.
+   */
+  lookupCommerceMeta: async (title: string, author: string): Promise<{ isbn?: string }> => {
+    const query = `${title} ${author}`.trim();
+    if (query.length < 3) return {};
+
+    const [olResults, gbResults] = await Promise.all([
+      BookSearchService.searchOpenLibrary(query).catch(() => []),
+      BookSearchService.searchGoogleBooks(query).catch(() => []),
+    ]);
+
+    const ranked = [...olResults, ...gbResults].sort((a, b) => {
+      const score = (book: ExternalBook) => {
+        const titleLower = book.title.toLowerCase();
+        const wantTitle = title.toLowerCase();
+        let value = 0;
+        if (titleLower === wantTitle) value += 8;
+        else if (titleLower.includes(wantTitle.slice(0, Math.min(12, wantTitle.length)))) value += 4;
+        if (book.isbn) value += 3;
+        return value;
+      };
+      return score(b) - score(a);
+    });
+
+    return { isbn: ranked.find((book) => book.isbn)?.isbn };
   },
 
   /**
@@ -397,6 +440,7 @@ export const BookSearchService = {
       else if (titleLower.includes(wantTitle.slice(0, Math.min(12, wantTitle.length)))) score += 6;
       if (authorLower.includes(authorToken)) score += 4;
       if (book.downloadSource) score += 10;
+      if (book.isbn) score += 1;
       return score;
     };
 
@@ -408,6 +452,15 @@ export const BookSearchService = {
         seen.add(key);
         return true;
       });
+    };
+
+    const withIsbn = async (books: ExternalBook[]) => {
+      if (books.some((book) => book.isbn)) {
+        return books.map((book) => book);
+      }
+      const meta = await BookSearchService.lookupCommerceMeta(title, author);
+      if (!meta.isbn) return books;
+      return books.map((book, index) => (index === 0 ? { ...book, isbn: meta.isbn } : book));
     };
 
     const sourceNames = ['Wikisource', 'Project Gutenberg', 'Liber Liber'] as const;
@@ -424,10 +477,10 @@ export const BookSearchService = {
       })
     ).sort((a, b) => scoreMatch(b) - scoreMatch(a));
 
-    if (downloadable.length > 0) return downloadable;
+    if (downloadable.length > 0) return withIsbn(downloadable);
 
     const catalog = await BookSearchService.unifiedSearch(query);
-    return dedupe(catalog).sort((a, b) => scoreMatch(b) - scoreMatch(a));
+    return withIsbn(dedupe(catalog).sort((a, b) => scoreMatch(b) - scoreMatch(a)));
   },
 
   /**
@@ -459,18 +512,20 @@ export const BookSearchService = {
       return true;
     });
 
-    // Enrichment: Use OpenLibrary to fill missing descriptions in uniqueResults
+    // Enrichment: Use OpenLibrary to fill missing descriptions / ISBN
     const finalResults = uniqueResults.map(book => {
-      if (book.description && book.description.length > 50) return book;
-
       const enrichment = olResults.find(ol =>
         ol.title.toLowerCase().includes(book.title.toLowerCase().substring(0, 10))
       );
 
-      if (enrichment && enrichment.description) {
-        return { ...book, description: enrichment.description };
+      let next = book;
+      if ((!book.description || book.description.length <= 50) && enrichment?.description) {
+        next = { ...next, description: enrichment.description };
       }
-      return book;
+      if (!next.isbn && enrichment?.isbn) {
+        next = { ...next, isbn: enrichment.isbn };
+      }
+      return next;
     });
 
     return finalResults;
