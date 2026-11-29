@@ -69,8 +69,9 @@ export default function App() {
         );
       case 'search':
         return (
-          <SearchPage 
+          <SearchPage
             books={books}
+            onNavigateToLibrary={() => setCurrentPage('library')}
           />
         );
       case 'library':
