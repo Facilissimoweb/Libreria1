@@ -175,7 +175,7 @@ export default function HomePage({ books, onNavigateToLibrary, onOpenChat }: Hom
                 Un pensiero per te
               </span>
               <p className="font-sans text-sm font-semibold tracking-widest text-secondary uppercase">
-                Buon compleanno, amore mio
+                Buon compleanno, Vale
               </p>
               <h1 className="font-serif text-4xl md:text-5xl text-on-surface leading-tight font-medium">
                 {heroBook.title}
@@ -311,7 +311,7 @@ export default function HomePage({ books, onNavigateToLibrary, onOpenChat }: Hom
               Una biblioteca, scelta pensando a te
             </h2>
             <p className="font-sans text-sm text-on-surface-variant/80 max-w-md mx-auto leading-relaxed">
-              Ho immaginato questo piccolo spazio pensando a te, alle storie che ami e alla gioia di perderci insieme tra pagine nuove. Spero che ogni libro qui ti faccia sentire un po’ a casa. Buon compleanno: con tutto il mio amore.
+              Ho immaginato questo piccolo spazio per te, Vale: per la tua passione per la letteratura giapponese e per tutte le storie che aspettano di essere scoperte. Spero che ogni libro qui ti regali un momento speciale. Buon compleanno!
             </p>
           </div>
         </div>
