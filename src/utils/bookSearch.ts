@@ -378,6 +378,59 @@ export const BookSearchService = {
   },
 
   /**
+   * Resolve a curated home suggestion against real catalogs.
+   * Prefers downloadable full-text sources, then falls back to metadata catalogs.
+   */
+  resolveSuggestion: async (title: string, author: string): Promise<ExternalBook[]> => {
+    const query = `${title} ${author}`.trim();
+    if (query.length < 3) return [];
+
+    const scoreMatch = (book: ExternalBook) => {
+      const titleLower = book.title.toLowerCase();
+      const authorLower = book.author.toLowerCase();
+      const wantTitle = title.toLowerCase();
+      const wantAuthor = author.toLowerCase();
+      const authorToken = wantAuthor.split(/\s+/).filter(Boolean).pop() || wantAuthor;
+
+      let score = 0;
+      if (titleLower === wantTitle) score += 12;
+      else if (titleLower.includes(wantTitle.slice(0, Math.min(12, wantTitle.length)))) score += 6;
+      if (authorLower.includes(authorToken)) score += 4;
+      if (book.downloadSource) score += 10;
+      return score;
+    };
+
+    const dedupe = (books: ExternalBook[]) => {
+      const seen = new Set<string>();
+      return books.filter((book) => {
+        const key = `${book.title.toLowerCase().trim()}|${book.author.toLowerCase().trim()}|${book.source}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+    };
+
+    const sourceNames = ['Wikisource', 'Project Gutenberg', 'Liber Liber'] as const;
+    const downloadableSettled = await Promise.allSettled([
+      BookSearchService.searchWikisource(query),
+      BookSearchService.searchGutenberg(query),
+      BookSearchService.searchLiberLiber(query),
+    ]);
+    const downloadable = dedupe(
+      downloadableSettled.flatMap((result, index) => {
+        if (result.status === 'fulfilled') return result.value.filter((book) => book.downloadSource);
+        console.error(`${sourceNames[index]} resolve error:`, result.reason);
+        return [];
+      })
+    ).sort((a, b) => scoreMatch(b) - scoreMatch(a));
+
+    if (downloadable.length > 0) return downloadable;
+
+    const catalog = await BookSearchService.unifiedSearch(query);
+    return dedupe(catalog).sort((a, b) => scoreMatch(b) - scoreMatch(a));
+  },
+
+  /**
    * Combined search - Enhanced hierarchy and metadata enrichment
    */
   unifiedSearch: async (query: string): Promise<ExternalBook[]> => {
