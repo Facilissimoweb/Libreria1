@@ -40,8 +40,6 @@
 }
 
 html {
-  /* Keep vertical rubber-band from feeling like the page slips away */
-  overscroll-behavior-y: none;
   height: 100%;
 }
 
@@ -52,17 +50,16 @@ body {
   scroll-behavior: smooth;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  overscroll-behavior-y: none;
+  /* Block only sideways browser gestures; keep vertical pull-to-refresh on phones */
   overscroll-behavior-x: none;
   min-height: 100%;
-  /* Prefer vertical scrolling; avoid accidental horizontal browser gestures */
   touch-action: pan-y;
 }
 
 #root,
 .app-shell {
   min-height: 100%;
-  overscroll-behavior: none;
+  overscroll-behavior-x: none;
   touch-action: pan-y;
 }
 
