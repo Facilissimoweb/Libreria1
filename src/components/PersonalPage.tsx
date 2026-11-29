@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { 
   User, Lock, Shield, Key, Eye, EyeOff,
   CheckCircle2, AlertCircle, LogOut, Sparkles, Check,
-  Bookmark, Database, Copy, Heart, X, Clock, ExternalLink, BookOpen, Headphones, RotateCw
+  Bookmark, Database, Copy, Heart, X, Clock, ExternalLink, BookOpen
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { ApiKeyManager, ApiKeyStructure } from '../utils/apiKeys';
@@ -12,21 +12,11 @@ import { BookService, DiaryService, BookmarkService } from '../utils/database';
 
 interface PersonalPageProps {
   onNavigateToHome: () => void;
-  onNavigateToListen: (bookId: string) => void;
   onNavigateToLibrary: () => void;
   onNavigateToDiary: () => void;
 }
 
-export default function PersonalPage({ onNavigateToHome, onNavigateToListen, onNavigateToLibrary, onNavigateToDiary }: PersonalPageProps) {
-  const utteranceRef = React.useRef<SpeechSynthesisUtterance | null>(null);
-  const [voices, setVoices] = React.useState<SpeechSynthesisVoice[]>([]);
-
-  React.useEffect(() => {
-    const loadVoices = () => setVoices(window.speechSynthesis.getVoices());
-    window.speechSynthesis.onvoiceschanged = loadVoices;
-    loadVoices();
-  }, []);
-
+export default function PersonalPage({ onNavigateToHome, onNavigateToLibrary, onNavigateToDiary }: PersonalPageProps) {
   const { 
     user: currentUser,
     profile,
@@ -358,50 +348,14 @@ export default function PersonalPage({ onNavigateToHome, onNavigateToListen, onN
                   <button onClick={() => { onNavigateToLibrary(); setSelectedDetailItem(null); }} className="flex-1 px-4 py-2.5 bg-primary text-white rounded-xl text-xs font-bold uppercase flex items-center justify-center gap-2">
                     <Bookmark className="w-4 h-4" /> Leggi
                   </button>
-                  <button onClick={() => { onNavigateToListen(book.id); setSelectedDetailItem(null); }} className="flex-1 px-4 py-2.5 border border-secondary text-secondary rounded-xl text-xs font-bold uppercase flex items-center justify-center gap-2">
-                    <Headphones className="w-4 h-4" /> Ascolta
-                  </button>
                 </>
               )}
               {detailType === 'note' && (
                 <>
-                  <button
-                    onClick={() => {
-                      window.speechSynthesis.cancel();
-                      setTimeout(() => {
-                        const bookRef = item.book ? `Riferimento libro: ${item.book.title}. ` : "Pensiero libero. ";
-                        const dateRef = `Data della nota: ${new Date(item.created_at).toLocaleDateString()}. `;
-                        const fullSpeech = `${bookRef} ${dateRef} Titolo: ${item.title}. Riflessione: ${item.content}`;
-
-                        const utterance = new SpeechSynthesisUtterance(fullSpeech);
-                        utteranceRef.current = utterance;
-                        utterance.rate = 1.2;
-                        utterance.lang = 'it-IT';
-
-                        const preferred = voices.find(v =>
-                          v.lang.startsWith('it') &&
-                          (v.name.toLowerCase().includes('google') || v.name.toLowerCase().includes('natural')) &&
-                          (v.name.toLowerCase().includes('female') || v.name.toLowerCase().includes('alice'))
-                        ) || voices.find(v => v.lang.startsWith('it')) || voices[0];
-
-                        if (preferred) utterance.voice = preferred;
-
-                        window.speechSynthesis.speak(utterance);
-                      }, 50);
-                    }}
-                    className="flex-1 px-4 py-2.5 bg-primary/10 text-primary rounded-xl text-xs font-bold uppercase flex items-center justify-center gap-2"
-                  >
-                    <Headphones className="w-4 h-4" /> Ascolta Nota
-                  </button>
                   <button onClick={() => { onNavigateToDiary(); setSelectedDetailItem(null); }} className="flex-1 px-4 py-2.5 bg-primary text-white rounded-xl text-xs font-bold uppercase flex items-center justify-center gap-2">
                     <Database className="w-4 h-4" /> Gestisci in Note
                   </button>
                 </>
-              )}
-              {detailType === 'bookmark' && (
-                <button onClick={() => { onNavigateToListen(book.id); setSelectedDetailItem(null); }} className="flex-1 px-4 py-2.5 bg-amber-600 text-white rounded-xl text-xs font-bold uppercase flex items-center justify-center gap-2">
-                  <RotateCw className="w-4 h-4" /> Riprendi
-                </button>
               )}
               <button onClick={() => { setSelectedDetailItem(null); setDetailType(null); }} className="px-6 py-2.5 border rounded-xl text-xs font-bold uppercase">Chiudi</button>
             </div>

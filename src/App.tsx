@@ -7,61 +7,28 @@ import HomePage from './components/HomePage';
 import SearchPage from './components/SearchPage';
 import LibraryPage from './components/LibraryPage';
 import NotesPage from './components/NotesPage';
-import ListenPage from './components/ListenPage';
 import ReaderPage from './components/ReaderPage';
 import PersonalPage from './components/PersonalPage';
 import RuChat from './components/RuChat';
 
-import { INITIAL_BOOKS, INITIAL_AUDIO_TRACKS } from './data';
+import { INITIAL_BOOKS } from './data';
 import { Book } from './types';
 import { BookService } from './utils/database';
 import { useAuth } from './context/AuthContext';
 
 export default function App() {
   const { user, isAuthenticated } = useAuth();
-  const [currentPage, setCurrentPage] = useState<'home' | 'search' | 'library' | 'diary' | 'listen' | 'profile' | 'reader'>('home');
+  const [currentPage, setCurrentPage] = useState<'home' | 'search' | 'library' | 'diary' | 'profile' | 'reader'>('home');
 
-  const pagesOrder: Array<typeof currentPage> = ['home', 'search', 'library', 'reader', 'listen', 'diary', 'profile'];
+  const pagesOrder: Array<typeof currentPage> = ['home', 'search', 'library', 'reader', 'diary', 'profile'];
 
   const [books, setBooks] = useState<Book[]>(INITIAL_BOOKS);
-  const [activeTrackId, setActiveTrackId] = useState<string>('at-1');
   const [activeReaderBookId, setActiveReaderBookId] = useState<string | null>(null);
 
   // Reset scroll on page change (Forced)
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' });
   }, [currentPage]);
-
-  // Play track navigation shortcut
-  const handlePlayTrackByTitle = (bookTitle: string) => {
-    const matchedTrack = INITIAL_AUDIO_TRACKS.find(
-      t => t.title.toLowerCase() === bookTitle.toLowerCase()
-    );
-    if (matchedTrack) {
-      setActiveTrackId(matchedTrack.id);
-    } else {
-      // If no track exists, we fallback to the first one for now
-      setActiveTrackId('at-1');
-    }
-    setCurrentPage('listen');
-  };
-
-  // Play a specific book (from Library or Search)
-  const handlePlayBook = (book: Book) => {
-    // Check if we have a predefined audio track for this book
-    const matchedTrack = INITIAL_AUDIO_TRACKS.find(
-      t => t.title.toLowerCase() === book.title.toLowerCase()
-    );
-
-    if (matchedTrack) {
-      setActiveTrackId(matchedTrack.id);
-    } else {
-      // We are using the book's ID directly. ListenPage will handle
-      // generating the virtual track from reading data if needed.
-      setActiveTrackId(book.id);
-    }
-    setCurrentPage('listen');
-  };
 
   // Read a specific book
   const handleReadBook = (bookId: string) => {
@@ -118,7 +85,6 @@ export default function App() {
         return (
           <HomePage 
             books={books}
-            onPlayTrack={handlePlayBook}
             onNavigateToLibrary={() => setCurrentPage('library')}
           />
         );
@@ -126,27 +92,17 @@ export default function App() {
         return (
           <SearchPage 
             books={books}
-            onPlayTrack={handlePlayBook}
           />
         );
       case 'library':
         return (
           <LibraryPage
-            onPlayTrack={handlePlayBook}
             onReadBook={handleReadBook}
           />
         );
       case 'diary':
         return (
           <NotesPage />
-        );
-      case 'listen':
-        return (
-          <ListenPage 
-            tracks={INITIAL_AUDIO_TRACKS}
-            activeTrackId={activeTrackId}
-            setActiveTrackId={setActiveTrackId}
-          />
         );
       case 'reader':
         return (
@@ -159,16 +115,12 @@ export default function App() {
         return (
           <PersonalPage 
             onNavigateToHome={() => setCurrentPage('home')}
-            onNavigateToListen={(bookId) => {
-              setActiveTrackId(bookId);
-              setCurrentPage('listen');
-            }}
             onNavigateToLibrary={() => setCurrentPage('library')}
             onNavigateToDiary={() => setCurrentPage('diary')}
           />
         );
       default:
-        return <HomePage books={books} onPlayTrack={handlePlayBook} onNavigateToLibrary={() => setCurrentPage('library')} />;
+        return <HomePage books={books} onNavigateToLibrary={() => setCurrentPage('library')} />;
     }
   };
 

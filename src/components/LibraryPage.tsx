@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { Heart, Bookmark, CheckCircle2, Trash2, X, BookOpen, Loader2, Sparkles, Book as BookIcon, Headphones } from 'lucide-react';
+import { Heart, Bookmark, CheckCircle2, Trash2, X, BookOpen, Loader2, Sparkles, Book as BookIcon } from 'lucide-react';
 import { Book } from '../types';
 import { BookService, Reading } from '../utils/database';
 import { useAuth } from '../context/AuthContext';
@@ -8,11 +8,10 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { AIProvider } from '../utils/aiProvider';
 
 interface LibraryPageProps {
-  onPlayTrack: (book: Book) => void;
   onReadBook: (bookId: string) => void;
 }
 
-export default function LibraryPage({ onPlayTrack, onReadBook }: LibraryPageProps) {
+export default function LibraryPage({ onReadBook }: LibraryPageProps) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState<Book['status']>('Preferiti');
@@ -136,14 +135,6 @@ export default function LibraryPage({ onPlayTrack, onReadBook }: LibraryPageProp
                       </div>
                     </div>
                     <div className="flex md:flex-col items-center gap-4">
-                      <button
-                        onClick={(e) => { e.stopPropagation(); if (reading.book) onPlayTrack(reading.book); }}
-                        className="flex items-center gap-1.5 px-4 py-2 bg-primary/10 text-primary rounded-xl font-sans font-bold text-[10px] uppercase hover:bg-primary hover:text-white transition-all cursor-pointer"
-                      >
-                        <Headphones className="w-3.5 h-3.5" />
-                        Ascolta
-                      </button>
-
                       <div className="flex gap-1">
                         {(['Preferiti', 'Da Leggere', 'Letti'] as const).map(s => (
                            <button key={s} title={s} onClick={(e) => { e.stopPropagation(); updateStatusMutation.mutate({ readingId: reading.id, status: s }); }} className={`p-2 rounded-full cursor-pointer transition-colors ${reading.status === s ? 'text-primary bg-primary/5' : 'text-on-surface-variant/40 hover:text-primary'}`}>
@@ -182,6 +173,16 @@ export default function LibraryPage({ onPlayTrack, onReadBook }: LibraryPageProp
                     <h3 className="font-serif text-2xl font-medium">{selectedBookDetail.book.title}</h3>
                     <p className="font-sans text-sm text-secondary italic">di {selectedBookDetail.book.author}</p>
                     <span className="inline-block px-2 py-1 bg-surface-container rounded text-xs">Stato: <strong className="text-primary">{selectedBookDetail.status}</strong></span>
+                    {(selectedBookDetail.external_url || selectedBookDetail.book.externalUrl) && (
+                      <a
+                        href={selectedBookDetail.external_url || selectedBookDetail.book.externalUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="block text-xs text-primary underline"
+                      >
+                        Fonte e informazioni sui diritti
+                      </a>
+                    )}
                   </div>
                 </div>
                 <div className="border-t pt-5 space-y-4">
@@ -202,12 +203,6 @@ export default function LibraryPage({ onPlayTrack, onReadBook }: LibraryPageProp
                        className="px-6 py-2.5 bg-primary text-white rounded-xl text-xs font-bold uppercase flex items-center gap-2 shadow-md hover:bg-primary/90 transition-all"
                      >
                        <BookIcon className="w-4 h-4" /> Leggi
-                     </button>
-                     <button
-                       onClick={() => { if (selectedBookDetail.book) onPlayTrack(selectedBookDetail.book); }}
-                       className="px-6 py-2.5 border border-secondary text-secondary rounded-xl text-xs font-bold uppercase flex items-center gap-2 hover:bg-secondary/5 transition-all"
-                     >
-                       <Headphones className="w-4 h-4" /> Ascolta
                      </button>
                    </div>
                    <button onClick={() => { setSelectedBookDetail(null); setPoeticIntro(null); }} className="px-4 py-2 border rounded-xl text-xs font-bold uppercase">Esci</button>

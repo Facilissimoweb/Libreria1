@@ -1,6 +1,5 @@
 import { supabase } from './supabaseClient';
 import { Book } from '../types';
-import { ApiKeyManager } from './apiKeys';
 
 export interface DatabaseBook {
   id: string;
@@ -40,6 +39,7 @@ const mapBookToDb = (book: Partial<Book> & { file_url?: string, external_url?: s
   if (book.description !== undefined) mapped.description = book.description;
   if (book.file_url !== undefined) mapped.file_url = book.file_url;
   if (book.external_url !== undefined) mapped.external_url = book.external_url;
+  if (book.externalUrl !== undefined) mapped.external_url = book.externalUrl;
   return mapped;
 };
 
@@ -54,6 +54,7 @@ const mapDbToBook = (dbBook: any): Book & { file_url?: string, external_url?: st
     description: dbBook.description,
     file_url: dbBook.file_url,
     external_url: dbBook.external_url,
+    externalUrl: dbBook.external_url,
   };
 };
 
@@ -63,39 +64,6 @@ export const BookService = {
     const { data, error } = await supabase.from('books').select('*');
     if (error) throw error;
     return (data || []).map(mapDbToBook);
-  },
-
-  // Integrazione Groq per estrarre testo pulito da PDF
-  extractTextWithGroq: async (rawText: string): Promise<string> => {
-    // Usiamo la chiave specifica per i PDF come richiesto
-    const apiKey = ApiKeyManager.get('GROQ_PDF_API_KEY');
-    if (!apiKey) throw new Error('Chiave API Groq PDF non configurata.');
-
-    const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-      method: 'POST',
-      headers: {
-        'Authorization': `Bearer ${apiKey}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        model: "llama-3.3-70b-versatile", // Modello più recente ed efficiente
-        messages: [{
-          role: "system",
-          content: "Sei un assistente editoriale esperto. Converti il testo fornito (estratto da PDF) in una trascrizione narrativa fluida, corretta e pronta per la sintesi vocale. Rimuovi intestazioni, numeri di pagina e refusi di formattazione. Restituisci solo il testo pulito."
-        }, {
-          role: "user",
-          content: rawText
-        }]
-      })
-    });
-
-    if (!response.ok) {
-      const errorText = await response.text();
-      throw new Error(`Errore Groq: ${errorText}`);
-    }
-
-    const data = await response.json();
-    return data.choices[0].message.content;
   },
 
   // Get user's readings (join with books)
@@ -208,6 +176,14 @@ export const BookService = {
 
     if (error) throw error;
     return data.signedUrl;
+  },
+
+  deleteLibraryFile: async (filePath: string) => {
+    const { error } = await supabase.storage
+      .from('library-files')
+      .remove([filePath]);
+
+    if (error) throw error;
   }
 };
 

@@ -4,14 +4,11 @@ import {
   Search,
   Library,
   BookOpen,
-  Headset,
   NotebookPen,
   Menu,
   X,
   User,
-  Info,
-  Volume2,
-  Square
+  Info
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { motion, AnimatePresence } from 'motion/react';
@@ -27,25 +24,19 @@ const INFO_SECTIONS = [
     id: 'search',
     title: "RICERCA",
     icon: <Search className="w-6 h-6" />,
-    text: "Esplora nuovi titoli attraverso diversi cataloghi (Liber Liber, Open Library, Google Books). Puoi aggiungere libri al tuo Santuario con un click."
+    text: "Esplora i cataloghi di Wikisource, Project Gutenberg, Open Library e Google Books. Quando è disponibile e consentito, puoi scaricare il testo integrale nella tua libreria."
   },
   {
     id: 'library',
     title: "LIBRERIA",
     icon: <Library className="w-6 h-6" />,
-    text: "Il tuo archivio personale. Gestisci la tua collezione, organizza le letture e carica i tuoi file PDF o EPUB."
+    text: "Il tuo archivio personale. Gestisci la collezione, organizza le letture e carica file PDF o TXT."
   },
   {
     id: 'reader',
     title: "LEGGI",
     icon: <BookOpen className="w-6 h-6" />,
-    text: "L'ambiente di lettura immersivo. Supporta PDF interni e link esterni, con strumenti per prendere appunti e segnalibri automatici."
-  },
-  {
-    id: 'listen',
-    title: "ASCOLTA",
-    icon: <Headset className="w-6 h-6" />,
-    text: "La sezione dedicata agli audiolibri e alla riproduzione vocale. Perfetta per continuare a vivere le tue storie preferite anche in movimento."
+    text: "L'ambiente di lettura immersivo. Leggi i PDF e i testi TXT importati, con strumenti per prendere appunti e segnalibri."
   },
   {
     id: 'diary',
@@ -62,51 +53,32 @@ const INFO_SECTIONS = [
 ];
 
 interface NavbarProps {
-  currentPage: 'home' | 'search' | 'library' | 'diary' | 'listen' | 'profile' | 'reader';
-  setCurrentPage: (page: 'home' | 'search' | 'library' | 'diary' | 'listen' | 'profile' | 'reader') => void;
+  currentPage: 'home' | 'search' | 'library' | 'diary' | 'profile' | 'reader';
+  setCurrentPage: (page: 'home' | 'search' | 'library' | 'diary' | 'profile' | 'reader') => void;
 }
 
 export default function Navbar({ currentPage, setCurrentPage }: NavbarProps) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isInfoOpen, setIsInfoOpen] = useState(false);
-  const [isSpeakingInfo, setIsSpeakingInfo] = useState(false);
   const { user, profile } = useAuth();
 
   // Reset menu and info on navigation
   useEffect(() => {
     setIsMenuOpen(false);
     setIsInfoOpen(false);
-    window.speechSynthesis.cancel();
-    setIsSpeakingInfo(false);
   }, [currentPage]);
 
-  const toggleInfoSpeech = () => {
-    if (isSpeakingInfo) {
-      window.speechSynthesis.cancel();
-      setIsSpeakingInfo(false);
-    } else {
-      const text = INFO_SECTIONS.map(s => `${s.title}. ${s.text}`).join(' ');
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = 'it-IT';
-      utterance.rate = 1.1;
-      utterance.onend = () => setIsSpeakingInfo(false);
-      window.speechSynthesis.speak(utterance);
-      setIsSpeakingInfo(true);
-    }
-  };
-
-  const navLinks: { id: 'home' | 'search' | 'library' | 'reader' | 'listen' | 'diary'; label: string; icon: any }[] = [
+  const navLinks: { id: 'home' | 'search' | 'library' | 'reader' | 'diary'; label: string; icon: any }[] = [
     { id: 'home', label: 'HOME', icon: Home },
     { id: 'search', label: 'RICERCA', icon: Search },
     { id: 'library', label: 'LIBRERIA', icon: Library },
     { id: 'reader', label: 'LEGGI', icon: BookOpen },
-    { id: 'listen', label: 'ASCOLTA', icon: Headset },
     { id: 'diary', label: 'NOTE', icon: NotebookPen },
   ];
 
   const displayName = profile?.username || user?.email?.split('@')[0] || 'Utente';
 
-  const handleNavClick = (pageId: 'home' | 'search' | 'library' | 'diary' | 'listen' | 'profile' | 'reader') => {
+  const handleNavClick = (pageId: 'home' | 'search' | 'library' | 'diary' | 'profile' | 'reader') => {
     setCurrentPage(pageId);
     setIsMenuOpen(false);
   };
@@ -291,22 +263,6 @@ export default function Navbar({ currentPage, setCurrentPage }: NavbarProps) {
                 </div>
               </div>
               <div className="flex items-center gap-4">
-                <button
-                  onClick={toggleInfoSpeech}
-                  className="flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/10 hover:bg-white/20 transition-colors border border-white/30 cursor-pointer"
-                >
-                  {isSpeakingInfo ? (
-                    <>
-                      <Square className="w-4 h-4 fill-current" />
-                      <span className="text-xs font-bold uppercase tracking-wider">Stop</span>
-                    </>
-                  ) : (
-                    <>
-                      <Volume2 className="w-4 h-4" />
-                      <span className="text-xs font-bold uppercase tracking-wider">Ascolta</span>
-                    </>
-                  )}
-                </button>
                 <button
                   onClick={() => setIsInfoOpen(false)}
                   className="p-2 hover:bg-white/10 rounded-full transition-colors cursor-pointer"

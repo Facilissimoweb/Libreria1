@@ -1,4 +1,4 @@
-import { Book, AudioTrack, PersonalNote } from './types';
+import { Book, PersonalNote } from './types';
 
 export const INITIAL_BOOKS: Book[] = [
   // Favoriti
@@ -163,64 +163,6 @@ export const INITIAL_BOOKS: Book[] = [
     category: 'Poesia',
     description: 'Una raccolta di liriche sul freddo, la brina del primo mattino e l\'ispirazione sottile celata nei piccoli gesti di calore domestico.',
     status: 'Da Leggere'
-  }
-];
-
-export const INITIAL_AUDIO_TRACKS: AudioTrack[] = [
-  {
-    id: 'at-1',
-    title: 'Le Onde del Silenzio',
-    author: 'Elena Valli',
-    coverUrl: 'https://lh3.googleusercontent.com/aida-public/AB6AXuAP9GfDoBn_8Rlvt9VYbiVluLz-FkULypIhdr2l1WncnVHfrFn2OaXxVYkIFQ1Zyqsw9m4PrYkfjnouVUWVm1aOeRHgE-cW1-6BuGdgYOeGGqULQc25rm-GC9EssLc5r2qhAjhGiX96DGUTdPkcUloeyXbZE380ZYn4eRXZzTJrubOUoDeynGVq8f-F6qgNC_Xi8eghFDahrkBb_fSwJfiMxdfwKzK1k8oqTA0ZnHqnUqWJqFUo8v9XHhGbBt7-X4a5lGl2RBr67-ym',
-    chapter: 'Capitolo IV: La Quiete Prima dell\'Alba',
-    chapterIndex: 3,
-    durationSeconds: 2695, // 44m 55s approx
-    transcript: [
-      { time: 0, text: '...il mare non era mai stato così calmo, una distesa d\'argento che rifletteva i sogni di chi ancora non si era svegliato.' },
-      { time: 15, text: 'Lei guardò l\'orizzonte, sentendo il peso delle parole non dette. Era il momento di lasciar andare il passato e abbracciare il silenzio che veniva.' },
-      { time: 42, text: 'Le onde, appena percepibili, sussurravano segreti antichi alle conchiglie dormienti...' },
-      { time: 60, text: 'Nessun faro brillava a disturbare la pace dell\'oscurità fusa con l\'acqua. Un respiro immenso e lento.' },
-      { time: 90, text: '«Forse», pensò con un sorriso appena accennato, «è in questa assoluta assenza di risposte che risiede la verità.»' }
-    ]
-  },
-  {
-    id: 'at-2',
-    title: 'Frammenti di Luce',
-    author: 'Marco Rovere',
-    coverUrl: 'https://lh3.googleusercontent.com/aida-public/AB6AXuCgha_eFmtKZVKHoAzm4eMT_SuN2wBgyA4hBmF0sWIBsar11hCtR3cbOE4NdUG9YDF6YOaM0Lt2USnobk_ahVXay4ikZLf-nGdNilvpkEZmzs_aL7NGs-b5ODIo6Y0ggsVt8Hl_B-E3kByoYFoVdVqYwqmINvWHYTT0d8pJM79kSOQod2Q67rfWphWpIFJGCuIi09NZE6zrzY6vOzRqKYvWpZaqQ28aEJtf8n_3LjtX5Vd7WURJwL6lAR8E8S3LB-7j53qz9iwsjnS6',
-    chapter: 'Prologo: L\'Inizio del Cammino',
-    chapterIndex: 0,
-    durationSeconds: 1540,
-    transcript: [
-      { time: 0, text: 'Ogni libro è una candela accesa in una stanza buia. Non dissipa ogni ombra, ma rende la solitudine abitabile.' },
-      { time: 20, text: 'Il cammino attraverso queste pagine comincia in punta di piedi, tra granelli di polvere illuminati dal sole.' }
-    ]
-  },
-  {
-    id: 'at-3',
-    title: 'Il Giardino Pensile',
-    author: 'Sonia Gialli',
-    coverUrl: 'https://lh3.googleusercontent.com/aida-public/AB6AXuA6QijEWcFGS11qEE_tJn6M9yjp7NGaa6r-TBPXdBu12LN3iuahvqox2T3Yy470RkbUEinGTX7SjeCJ8EXPhWDEKq_EEg6qIRIyBTDRuxrfVQZzqii-r-r5EKsuPv8usy7IwzJGS3AlvacmA6quOdWDNU11LKIgAD2LocqLCKg25Twb3VX0dY_XU9ZlGpFMGkuqeSqewoKhdLUtXqEAdSYyvNatdEbUBLLWnJ6V15cLsahCzE_DpWV0jzWGPEoPCSVTMB_4VQx-yyyF',
-    chapter: 'Capitolo I: Semi nella Terra Secca',
-    chapterIndex: 1,
-    durationSeconds: 3120,
-    transcript: [
-      { time: 0, text: 'Si può piantare la bellezza ovunque, persino sulle mura sterili della routine quotidiana.' },
-      { time: 25, text: 'Un giardino pensile è il tentativo caparbio dell\'anima di arrampicarsi verso il cielo azzurro.' }
-    ]
-  },
-  {
-    id: 'at-4',
-    title: 'Sentieri di Carta',
-    author: 'Luigi Neri',
-    coverUrl: 'https://lh3.googleusercontent.com/aida-public/AB6AXuDlo0vg9hQhwnrQiHQgJTZ690UCfFmtOaspjS6Ja486u78wRw3aneIQdcI-xNeiyktxbrsqiQDB-qpWjvVemdPvTDd4b8hXAS7LU2ifiVWeiqGmMf0AtnHD68ufpx2UCxFZQEnHAqAsdZ1ZKouT-frPI1FeYwYnem9enrekGFpf8CPnBeZS2X5fmaP6kJ-rbB2HyhjEOjkC-NYwzuvnSj5CCSYhp-p1OnAKLFs2b2B6B0wVCCrZIg7RHsbMLS_ZF_H8_x3etx8v3mHc',
-    chapter: 'Capitolo IX: Le Orme della Memoria',
-    chapterIndex: 9,
-    durationSeconds: 2880,
-    transcript: [
-      { time: 0, text: 'I fogli spiegazzati di un vecchio taccuino odorano di pioggia, di camini lontani e di promesse fatte a se stessi.' },
-      { time: 30, text: 'Percorrere questi sentieri non richiede mappe, ma solo una straordinaria disponibilità a smarrirsi.' }
-    ]
   }
 ];
 

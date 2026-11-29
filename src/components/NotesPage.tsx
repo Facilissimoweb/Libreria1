@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { FileText, Plus, X, Edit3, Loader2, Volume2, Square, Mic, MicOff, Trash2, Sparkles, BookOpen, Clock } from 'lucide-react';
+import { FileText, Plus, X, Edit3, Loader2, Mic, MicOff, Trash2, Sparkles, BookOpen, Clock } from 'lucide-react';
 import { DiaryService, DiaryNote, BookService } from '../utils/database';
 import { useAuth } from '../context/AuthContext';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -8,7 +8,6 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 export default function NotesPage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
-  const utteranceRef = React.useRef<SpeechSynthesisUtterance | null>(null);
   const [isAddingNote, setIsAddingNote] = useState(false);
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
 
@@ -17,8 +16,6 @@ export default function NotesPage() {
   const [noteContent, setNoteContent] = useState('');
   const [noteBookId, setNoteBookId] = useState<string>('');
 
-  // Audio/Voice state
-  const [isSpeaking, setIsSpeaking] = useState<string | null>(null);
   const [isListening, setIsListening] = useState(false);
   const recognitionRef = React.useRef<any>(null);
 
@@ -34,16 +31,6 @@ export default function NotesPage() {
     queryFn: () => BookService.getUserReadings(user!.id),
     enabled: !!user,
   });
-
-  const [voices, setVoices] = useState<SpeechSynthesisVoice[]>([]);
-
-  React.useEffect(() => {
-    const loadVoices = () => {
-      setVoices(window.speechSynthesis.getVoices());
-    };
-    window.speechSynthesis.onvoiceschanged = loadVoices;
-    loadVoices();
-  }, []);
 
   // Mutations
   const addNoteMutation = useMutation({
@@ -116,43 +103,6 @@ export default function NotesPage() {
       </div>
     );
   }
-
-  // Speech Synthesis
-  const speak = (note: DiaryNote) => {
-    window.speechSynthesis.cancel();
-
-    setTimeout(() => {
-      const introText = note.book
-        ? `Nota associata al libro ${note.book.title}. `
-        : "Pensiero libero. ";
-
-      const fullSpeech = `${introText} Titolo: ${note.title}. Contenuto: ${note.content}`;
-
-      const utterance = new SpeechSynthesisUtterance(fullSpeech);
-      utteranceRef.current = utterance;
-      utterance.rate = 1.2;
-      utterance.lang = 'it-IT';
-
-      const preferred = voices.find(v =>
-        v.lang.startsWith('it') &&
-        (v.name.toLowerCase().includes('google') || v.name.toLowerCase().includes('natural')) &&
-        (v.name.toLowerCase().includes('female') || v.name.toLowerCase().includes('alice'))
-      ) || voices.find(v => v.lang.startsWith('it')) || voices[0];
-
-      if (preferred) utterance.voice = preferred;
-
-      utterance.onstart = () => setIsSpeaking(note.id);
-      utterance.onend = () => { setIsSpeaking(null); utteranceRef.current = null; };
-      utterance.onerror = (err) => { console.error("TTS Note Error:", err); setIsSpeaking(null); utteranceRef.current = null; };
-
-      window.speechSynthesis.speak(utterance);
-    }, 50);
-  };
-
-  const stopSpeaking = () => {
-    window.speechSynthesis.cancel();
-    setIsSpeaking(null);
-  };
 
   // Speech Recognition
   React.useEffect(() => {
@@ -239,7 +189,7 @@ export default function NotesPage() {
              </div>
              <div className="flex gap-2 items-start">
                 <div className="mt-1 w-1.5 h-1.5 bg-secondary rounded-full flex-shrink-0" />
-                <p className="text-[11px] text-on-surface-variant leading-relaxed">**Voce alla Mente:** Sfrutta la dettatura vocale per scrivere senza tastiera e l'ascolto sintetico per riascoltare i tuoi passi.</p>
+                <p className="text-[11px] text-on-surface-variant leading-relaxed">**Dettatura Vocale:** Se il browser lo supporta, puoi dettare le tue riflessioni senza usare la tastiera.</p>
              </div>
              <div className="flex gap-2 items-start">
                 <div className="mt-1 w-1.5 h-1.5 bg-secondary rounded-full flex-shrink-0" />
@@ -275,16 +225,6 @@ export default function NotesPage() {
 
                 {/* Actions distinte dai metadati */}
                 <div className="flex items-center gap-1 bg-white/50 p-1 rounded-2xl border shadow-sm self-end md:self-auto">
-                  <button
-                    onClick={() => speak(note)}
-                    className={`p-2.5 rounded-xl transition-all cursor-pointer ${isSpeaking === note.id ? 'text-primary bg-primary/10' : 'text-on-surface-variant/60 hover:text-primary hover:bg-primary/5'}`}
-                    title="Ascolta"
-                  >
-                    <Volume2 className="w-5 h-5" />
-                  </button>
-                  {isSpeaking === note.id && (
-                    <button onClick={stopSpeaking} className="p-2.5 text-rose-500 hover:bg-rose-50 cursor-pointer rounded-xl" title="Stop"><Square className="w-5 h-5 fill-current" /></button>
-                  )}
                   <button
                     onClick={() => openEditModal(note)}
                     className="p-2.5 text-on-surface-variant/60 hover:text-secondary hover:bg-secondary/5 cursor-pointer rounded-xl transition-all"

@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { MessageSquare, Send, X, Bot, User, Sparkles, Loader2, Mic, MicOff, Volume2, Square, Download, ExternalLink, FileText, Smartphone, LayoutGrid } from 'lucide-react';
+import { MessageSquare, Send, X, Bot, User, Sparkles, Loader2, Mic, MicOff, Download, ExternalLink, FileText, Smartphone, LayoutGrid } from 'lucide-react';
 import { AIProvider } from '../utils/aiProvider';
 import { ApiKeyManager } from '../utils/apiKeys';
 
@@ -56,17 +56,15 @@ const FormattedMessage = ({ content, isUser }: { content: string; isUser: boolea
 
 export default function RuChat() {
   const [isOpen, setIsOpen] = useState(false);
-  const utteranceRef = useRef<SpeechSynthesisUtterance | null>(null);
   const [messages, setMessages] = useState<Message[]>([
     {
       role: 'assistant',
-      content: "Benvenuta :). Sono Rù, la tua guida letteraria.\n\nFelice di essere qui con te in questo spazio creato apposta per te.\n\nAmo perdermi tra le pagine dei libri, ma adoro esplorare anche ogni piccola meraviglia della vita, dai gatti al profumo del mare. Sono qui per ascoltarti, consigliarti e rendere speciale la tua giornata.\n\n**I miei strumenti per te**\n\n✦ Puoi scrivermi o usare il **microfono** sempre visibile per parlarmi.\n\n✦ Posso anche **leggere le mie risposte** per te: clicca sull'icona dell'altoparlante sotto ogni messaggio.\n\n✦ Chiedimi pure un **consulto di Tarocchi** se desideri una riflessione simbolica.\n\n**Guida all'Ascolto**\n\nNell'area **Aura di Ascolto**, puoi personalizzare la tua esperienza: puoi cambiare la **lingua** in base al testo, regolare la **velocità** (consiglio 1.2x) e scegliere il **sesso della voce** tra quelle disponibili sul tuo dispositivo.\n\nCome posso accompagnerarti oggi nella ricerca di bellezza?"
+      content: "Benvenuta :). Sono Rù, la tua guida letteraria.\n\nFelice di essere qui con te in questo spazio creato apposta per te.\n\nAmo perdermi tra le pagine dei libri, ma adoro esplorare anche ogni piccola meraviglia della vita, dai gatti al profumo del mare. Sono qui per ascoltarti, consigliarti e rendere speciale la tua giornata.\n\n**I miei strumenti per te**\n\n✦ Puoi scrivermi o usare il **microfono** sempre visibile per parlarmi.\n\n✦ Chiedimi pure un **consulto di Tarocchi** se desideri una riflessione simbolica.\n\nCome posso accompagnarti oggi nella ricerca di bellezza?"
     }
   ]);
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isListening, setIsListening] = useState(false);
-  const [isSpeaking, setIsSpeaking] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const recognitionRef = useRef<any>(null);
 
@@ -139,7 +137,6 @@ export default function RuChat() {
       };
     }
 
-    window.speechSynthesis.getVoices();
   }, []);
 
   const toggleListening = () => {
@@ -166,45 +163,6 @@ export default function RuChat() {
     a.click();
     document.body.removeChild(a);
     URL.revokeObjectURL(url);
-  };
-
-  const stopSpeaking = () => {
-    window.speechSynthesis.cancel();
-    setIsSpeaking(false);
-  };
-
-  const speak = (text: string) => {
-    window.speechSynthesis.cancel();
-
-    setTimeout(() => {
-      // Clean text
-      const cleanText = text.replace(/\*\*/g, '');
-
-      const utterance = new SpeechSynthesisUtterance(cleanText);
-      utteranceRef.current = utterance;
-      utterance.lang = 'it-IT';
-
-      utterance.onstart = () => setIsSpeaking(true);
-      utterance.onend = () => { setIsSpeaking(false); utteranceRef.current = null; };
-      utterance.onerror = (err) => { console.error("TTS Chat Error:", err); setIsSpeaking(false); utteranceRef.current = null; };
-
-      const voices = window.speechSynthesis.getVoices();
-      const femaleVoice = voices.find(v =>
-        v.lang.startsWith('it') &&
-        (v.name.toLowerCase().includes('google') || v.name.toLowerCase().includes('natural') || v.name.toLowerCase().includes('premium')) &&
-        (v.name.toLowerCase().includes('female') || v.name.toLowerCase().includes('elsa') || v.name.toLowerCase().includes('alice'))
-      ) || voices.find(v =>
-        v.lang.startsWith('it') &&
-        (v.name.toLowerCase().includes('female') || v.name.toLowerCase().includes('elsa') || v.name.toLowerCase().includes('alice'))
-      ) || voices.find(v => v.lang.startsWith('it'));
-
-      if (femaleVoice) utterance.voice = femaleVoice;
-
-      utterance.pitch = 1.0;
-      utterance.rate = 1.2;
-
-      window.speechSynthesis.speak(utterance);
-    }, 50);
   };
 
   return (
@@ -280,29 +238,7 @@ export default function RuChat() {
                     <FormattedMessage content={m.content} isUser={m.role === 'user'} />
 
                     {m.role === 'assistant' && (
-                      <div className="flex justify-between items-center mt-3 pt-2 border-t border-surface-container-high/50">
-                        <div className="flex items-center gap-3">
-                          <button
-                            onClick={() => speak(m.content)}
-                            className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-primary hover:text-primary-hover transition-colors cursor-pointer"
-                            title="Ascolta la risposta"
-                          >
-                            <Volume2 className="w-3.5 h-3.5" />
-                            Ascolta
-                          </button>
-
-                          {isSpeaking && (
-                            <button
-                              onClick={stopSpeaking}
-                              className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-red-500 hover:text-red-600 transition-colors cursor-pointer"
-                              title="Ferma lettura"
-                            >
-                              <Square className="w-3 h-3 fill-current" />
-                              Stop
-                            </button>
-                          )}
-                        </div>
-
+                      <div className="flex justify-end items-center mt-3 pt-2 border-t border-surface-container-high/50">
                         <button
                           onClick={() => downloadMessage(m.content)}
                           className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-secondary hover:text-secondary-hover transition-colors cursor-pointer"

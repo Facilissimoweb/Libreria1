@@ -12,23 +12,6 @@ export interface Book {
   extraLabel?: string; // e.g. "GENNAIO 2024"
   notesCount?: number;
   chapters?: string[];
-  duration?: string; // total audio length e.g. "44:55"
-}
-
-export interface AudioTrack {
-  id: string;
-  title: string;
-  author: string;
-  coverUrl: string;
-  chapter: string;
-  chapterIndex: number;
-  durationSeconds: number;
-  audioUrl?: string; // fallback
-  transcript: {
-    time: number; // seconds
-    text: string;
-    speaker?: string;
-  }[];
 }
 
 export interface PersonalNote {

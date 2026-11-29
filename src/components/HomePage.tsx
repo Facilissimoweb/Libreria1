@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { BookOpen, Sparkles, Mail, CheckCircle2, Bookmark, Heart, Headset, X, ArrowRight, Loader2 } from 'lucide-react';
+import { BookOpen, Sparkles, Mail, CheckCircle2, Bookmark, Heart, X, ArrowRight, Loader2 } from 'lucide-react';
 import { Book } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -8,11 +8,10 @@ import { BookService } from '../utils/database';
 
 interface HomePageProps {
   books: Book[];
-  onPlayTrack: (book: Book) => void;
   onNavigateToLibrary: () => void;
 }
 
-export default function HomePage({ books, onPlayTrack, onNavigateToLibrary }: HomePageProps) {
+export default function HomePage({ books, onNavigateToLibrary }: HomePageProps) {
   const { user, profile } = useAuth();
   const queryClient = useQueryClient();
   const [selectedBook, setSelectedBook] = useState<Book | null>(null);
@@ -183,15 +182,6 @@ export default function HomePage({ books, onPlayTrack, onNavigateToLibrary }: Ho
             </p>
 
             <div className="pt-4 flex flex-wrap items-center gap-4">
-              <button 
-                onClick={() => {
-                  onPlayTrack(heroBook);
-                }}
-                className="px-8 py-3.5 bg-primary text-white rounded-full font-sans font-semibold text-sm tracking-wider uppercase hover:opacity-90 shadow-md transform active:scale-98 transition-all cursor-pointer flex items-center gap-2"
-              >
-                <Headset className="w-4 h-4" />
-                Ascolta Audio
-              </button>
               <button 
                 onClick={() => openBookDetails(heroBook)}
                 className="px-8 py-3.5 border border-secondary text-secondary rounded-full font-sans font-semibold text-sm tracking-wider uppercase hover:bg-secondary/5 transition-all duration-300 cursor-pointer"

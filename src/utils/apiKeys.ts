@@ -101,12 +101,6 @@ export const ApiKeyManager = {
         'La chiave ufficiale di Google per accedere ai modelli Gemini 2.5/1.5.'
       ),
       ApiKeyManager.getDetails(
-        'ElevenLabs TTS Key',
-        'ELEVENLABS_API_KEY',
-        'Sintesi vocale fotorealistica per audiolibri.',
-        'Necessario per convertire capitoli interi in voci umane calde e naturali.'
-      ),
-      ApiKeyManager.getDetails(
         'DeepL Translation Key',
         'DEEPL_API_KEY',
         'Traduzione istantanea di brani e annotazioni.',
@@ -117,12 +111,6 @@ export const ApiKeyManager = {
         'GROQ_API_KEY',
         'Motore di inferenza per la chat Rù.',
         'Chiave dedicata alle conversazioni con l\'assistente.'
-      ),
-      ApiKeyManager.getDetails(
-        'Groq PDF Reader Key',
-        'GROQ_PDF_API_KEY',
-        'Pulizia e conversione narrativa dei PDF.',
-        'Chiave specifica per trasformare i PDF caricati in testi pronti per l\'ascolto.'
       ),
       ApiKeyManager.getDetails(
         'Google Books API Key',

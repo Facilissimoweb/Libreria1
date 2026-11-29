@@ -2,12 +2,62 @@ import { Book } from '../types';
 import { ApiKeyManager } from './apiKeys';
 
 export interface ExternalBook extends Book {
-  source: 'OpenLibrary' | 'ProjectGutenberg' | 'GoogleBooks' | 'Local' | 'InternetArchive';
+  source: 'OpenLibrary' | 'ProjectGutenberg' | 'GoogleBooks' | 'Local' | 'InternetArchive' | 'Wikisource';
   externalUrl?: string;
+  downloadSource?: {
+    provider: 'ProjectGutenberg' | 'Wikisource';
+    url?: string;
+    pageTitle?: string;
+  };
 }
 
+const MAX_IMPORTED_TEXT_BYTES = 20 * 1024 * 1024;
+const WIKISOURCE_API = 'https://it.wikisource.org/w/api.php';
+const FALLBACK_COVER = 'https://images.unsplash.com/photo-1543004218-ee14110497f8?auto=format&fit=crop&q=80&w=300';
+
+const assertTextSize = (text: string) => {
+  if (new Blob([text]).size > MAX_IMPORTED_TEXT_BYTES) {
+    throw new Error('Il testo supera il limite di importazione di 20 MB.');
+  }
+};
+
+const queryWikisource = async (parameters: Record<string, string>) => {
+  const url = new URL(WIKISOURCE_API);
+  Object.entries({ ...parameters, format: 'json', origin: '*' }).forEach(([key, value]) => {
+    url.searchParams.set(key, value);
+  });
+
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error(`Wikisource non disponibile (HTTP ${response.status}).`);
+  }
+  return response.json();
+};
+
+const getWikisourceChapterText = (html: string) => {
+  const parsed = new DOMParser().parseFromString(html, 'text/html');
+  const content = parsed.querySelector('.mw-parser-output') || parsed.body;
+  content.querySelectorAll(
+    'script, style, noscript, .quality-msg, .mw-editsection, .references, .mw-references-wrap, .ws-noexport, .catlinks, .navbox, .toc'
+  ).forEach(element => element.remove());
+
+  const blockTags = new Set(['BR', 'DIV', 'H1', 'H2', 'H3', 'H4', 'H5', 'H6', 'LI', 'P', 'TR']);
+  const collectText = (node: Node): string => {
+    if (node.nodeType === Node.TEXT_NODE) return node.textContent || '';
+    if (!(node instanceof Element)) return '';
+
+    const text = Array.from(node.childNodes).map(collectText).join('');
+    return blockTags.has(node.tagName) ? `${text}\n` : text;
+  };
+
+  return collectText(content)
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+};
+
 /**
- * Utility to search books from Open Library, Project Gutenberg and Google Books
+ * Search books from metadata catalogs and sources that provide complete texts.
  */
 export const BookSearchService = {
 
@@ -75,23 +125,144 @@ export const BookSearchService = {
     if (!query || query.length < 3) return [];
 
     try {
-      const response = await fetch(`https://gutendex.com/books/?search=${encodeURIComponent(query)}`);
+      const response = await fetch(`/api/gutenberg?search=${encodeURIComponent(query)}`);
+      if (!response.ok) {
+        throw new Error(`Ricerca Project Gutenberg non riuscita (HTTP ${response.status}).`);
+      }
       const data = await response.json();
 
-      return data.results.slice(0, 10).map((book: any) => ({
-        id: `pg-${book.id}`,
-        title: book.title,
-        author: book.authors.length > 0 ? book.authors[0].name : 'Autore Sconosciuto',
-        coverUrl: (book.formats && book.formats['image/jpeg']) || 'https://images.unsplash.com/photo-1543004218-ee14110497f8?auto=format&fit=crop&q=80&w=300',
-        category: 'Classici',
-        description: `Un classico immortale proveniente dal Progetto Gutenberg. Lingue: ${book.languages ? book.languages.join(', ') : 'Sconosciuta'}.`,
-        source: 'ProjectGutenberg' as const,
-        externalUrl: (book.formats && (book.formats['text/html'] || book.formats['text/plain'])) || `https://www.gutenberg.org/ebooks/${book.id}`
-      }));
+      return data.results.slice(0, 10).map((book: any) => {
+        const authors = Array.isArray(book.authors) ? book.authors : [];
+        const plainTextUrl = Object.entries(book.formats || {})
+          .find(([format]) => format.startsWith('text/plain'))?.[1] as string | undefined;
+        const publicDomainInItaly = book.copyright === false
+          && authors.length > 0
+          && authors.every((author: any) =>
+            typeof author.death_year === 'number' && author.death_year <= new Date().getFullYear() - 71
+          );
+
+        return {
+          id: `pg-${book.id}`,
+          title: book.title,
+          author: authors.length > 0 ? authors[0].name : 'Autore Sconosciuto',
+          coverUrl: book.formats?.['image/jpeg'] || FALLBACK_COVER,
+          category: 'Classici',
+          description: `Testo dal Progetto Gutenberg. Lingue: ${book.languages?.join(', ') || 'Sconosciuta'}.`,
+          source: 'ProjectGutenberg' as const,
+          externalUrl: `https://www.gutenberg.org/ebooks/${book.id}`,
+          downloadSource: publicDomainInItaly && plainTextUrl
+            ? { provider: 'ProjectGutenberg' as const, url: plainTextUrl }
+            : undefined
+        };
+      });
     } catch (error) {
       console.error("Project Gutenberg search error:", error);
       return [];
     }
+  },
+
+  searchWikisource: async (query: string): Promise<ExternalBook[]> => {
+    if (!query || query.length < 3) return [];
+
+    try {
+      const data = await queryWikisource({
+        action: 'query',
+        list: 'search',
+        srsearch: query,
+        srnamespace: '0',
+        srlimit: '20'
+      });
+
+      return (data.query?.search || [])
+        .filter((result: any) => !result.title.includes('/') && !result.title.includes(':'))
+        .map((result: any) => {
+          const snippetText = document.createElement('textarea');
+          snippetText.innerHTML = result.snippet.replace(/<[^>]*>/g, '');
+          const snippet = snippetText.value;
+          const author = snippet.match(/<dc:creator[^>]*>(.*?)<\/dc:creator>/i)?.[1]?.trim();
+
+          if (!author) return null;
+
+          return {
+            id: `ws-${result.pageid}`,
+            title: result.title,
+            author,
+            coverUrl: FALLBACK_COVER,
+            category: 'Classici',
+            description: 'Testo integrale disponibile su Wikisource. Consulta la fonte per edizione, licenza e attribuzione.',
+            source: 'Wikisource' as const,
+            externalUrl: `https://it.wikisource.org/wiki/${encodeURIComponent(result.title.replace(/ /g, '_'))}`,
+            downloadSource: { provider: 'Wikisource' as const, pageTitle: result.title }
+          };
+        })
+        .filter((book: ExternalBook | null): book is ExternalBook => book !== null)
+        .slice(0, 8);
+    } catch (error) {
+      console.error('Wikisource search error:', error);
+      return [];
+    }
+  },
+
+  downloadText: async (book: ExternalBook): Promise<string> => {
+    if (!book.downloadSource) {
+      throw new Error('Per questa scheda non è disponibile un testo integrale scaricabile.');
+    }
+
+    if (book.downloadSource.provider === 'ProjectGutenberg') {
+      const bookId = book.id.match(/^pg-(\d+)$/)?.[1];
+      if (!bookId) throw new Error('Identificativo Project Gutenberg non valido.');
+
+      const response = await fetch(`/api/gutenberg?bookId=${bookId}`);
+      if (!response.ok) {
+        const errorData = await response.json() as { error?: string };
+        throw new Error(errorData.error || `Download da Project Gutenberg non riuscito (HTTP ${response.status}).`);
+      }
+
+      const text = (await response.text()).trim();
+      if (!text) throw new Error('Il file scaricato da Project Gutenberg è vuoto.');
+      assertTextSize(text);
+      return text;
+    }
+
+    const pageTitle = book.downloadSource.pageTitle!;
+    const root = await queryWikisource({
+      action: 'parse',
+      page: pageTitle,
+      prop: 'wikitext'
+    });
+    const wikitext = root.parse?.wikitext?.['*'] || '';
+    const childPages = Array.from(
+      wikitext.matchAll(/\{\{\s*testo\s*\|\s*\/([^|}]+)(?:\|[^}]*)?\}\}/gi),
+      match => `${pageTitle}/${match[1].trim().replace(/_/g, ' ')}`
+    );
+    const pageTitles = childPages.length > 0 ? [...new Set(childPages)] : [pageTitle];
+
+    if (pageTitles.length > 100) {
+      throw new Error('L’opera contiene troppe sezioni per un’importazione sicura.');
+    }
+
+    const chapters: string[] = [];
+    for (let index = 0; index < pageTitles.length; index += 4) {
+      const batch = await Promise.all(pageTitles.slice(index, index + 4).map(async (title) => {
+        const page = await queryWikisource({
+          action: 'parse',
+          page: title,
+          prop: 'text'
+        });
+        const html = page.parse?.text?.['*'];
+        if (!html) throw new Error(`Wikisource non ha restituito il testo per “${title}”.`);
+        const text = getWikisourceChapterText(html);
+        if (!text) throw new Error(`La sezione “${title}” non contiene testo importabile.`);
+        return `${title === pageTitle ? '' : title.slice(pageTitle.length + 1)}\n\n${text}`;
+      }));
+      chapters.push(...batch);
+
+      if (new Blob([chapters.join('\n\n')]).size > MAX_IMPORTED_TEXT_BYTES) {
+        throw new Error('Il testo supera il limite di importazione di 20 MB.');
+      }
+    }
+
+    return chapters.join('\n\n').trim();
   },
 
   /**
@@ -132,58 +303,13 @@ export const BookSearchService = {
   },
 
   /**
-   * Search on Liber Liber (via Google Books specialized query)
-   * We search specifically for publishers or terms related to Liber Liber
-   */
-  searchLiberLiber: async (query: string): Promise<ExternalBook[]> => {
-    if (!query || query.length < 3) return [];
-
-    try {
-      console.log(`[LiberLiber-Proxy] Searching for: ${query}`);
-      const apiKey = ApiKeyManager.get('GOOGLE_BOOKS_API_KEY');
-      const keyQuery = apiKey ? `&key=${apiKey}` : '';
-
-      // Try searching with inpublisher: "Liber Liber" or just as a keyword
-      const response = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(query)}+inpublisher:"Liber Liber"&maxResults=10${keyQuery}`);
-      const data = await response.json();
-
-      let items = data.items || [];
-
-      // Fallback if inpublisher is too strict
-      if (items.length === 0) {
-        const fallbackResponse = await fetch(`https://www.googleapis.com/books/v1/volumes?q=${encodeURIComponent(query)}+"Liber Liber"&maxResults=10${keyQuery}`);
-        const fallbackData = await fallbackResponse.json();
-        items = fallbackData.items || [];
-      }
-
-      return items.map((item: any) => {
-        const info = item.volumeInfo;
-        return {
-          id: `ll-${item.id}`,
-          title: info.title,
-          author: info.authors ? info.authors[0] : 'Autore Sconosciuto',
-          coverUrl: info.imageLinks?.thumbnail?.replace('http:', 'https:') || 'https://images.unsplash.com/photo-1543004218-ee14110497f8?auto=format&fit=crop&q=80&w=300',
-          category: 'Classici',
-          description: `Edizione digitale curata dal Progetto Liber Liber (ODV). ${info.description ? info.description.substring(0, 150) + '...' : 'Un classico reso accessibile grazie a Liber Liber.'}`,
-          source: 'GoogleBooks' as any,
-          extraLabel: 'LIBER LIBER',
-          externalUrl: info.infoLink
-        };
-      });
-    } catch (error) {
-      console.error("Liber Liber search error:", error);
-      return [];
-    }
-  },
-
-  /**
    * Combined search - Enhanced hierarchy and metadata enrichment
    */
   unifiedSearch: async (query: string): Promise<ExternalBook[]> => {
     console.log(`[UnifiedSearch] Starting search for: ${query}`);
 
     const searchPromises = [
-      BookSearchService.searchLiberLiber(query).catch(e => { console.error("LL Error", e); return []; }),
+      BookSearchService.searchWikisource(query).catch(e => { console.error("Wikisource Error", e); return []; }),
       BookSearchService.searchInternetArchive(query).catch(e => { console.error("IA Error", e); return []; }),
       BookSearchService.searchGutenberg(query).catch(e => { console.error("PG Error", e); return []; }),
       BookSearchService.searchGoogleBooks(query).catch(e => { console.error("GB Error", e); return []; }),
@@ -191,12 +317,9 @@ export const BookSearchService = {
     ];
 
     const resultsArray = await Promise.all(searchPromises);
-    const [llResults, iaResults, pgResults, gbResults, olResults] = resultsArray;
+    const [wikiResults, iaResults, pgResults, gbResults, olResults] = resultsArray;
 
-    console.log(`[UnifiedSearch] Results - LL: ${llResults.length}, IA: ${iaResults.length}, PG: ${pgResults.length}, GB: ${gbResults.length}, OL: ${olResults.length}`);
-
-    // Hierarchy: Liber Liber > IA > PG > Google (Fallback)
-    const primaryResults = [...llResults, ...iaResults, ...pgResults, ...gbResults];
+    const primaryResults = [...wikiResults, ...iaResults, ...pgResults, ...gbResults];
 
     // Filter duplicates
     const seen = new Set();

@@ -13,17 +13,16 @@ import { AIProvider } from '../utils/aiProvider';
 
 interface SearchPageProps {
   books: Book[];
-  onPlayTrack: (book: Book) => void;
 }
 
-export default function SearchPage({ books, onPlayTrack }: SearchPageProps) {
+export default function SearchPage({ books }: SearchPageProps) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<'Tutti' | 'Classici' | 'Poesia' | 'Romanzi' | 'Filosofia'>('Tutti');
   const [selectedBookDetail, setSelectedBookDetail] = useState<ExternalBook | null>(null);
   const [isAddingManual, setIsAddingManual] = useState(false);
-  const [searchMode, setSearchMode] = useState<'all' | 'liberliber'>('all');
+  const [searchMode, setSearchMode] = useState<'all' | 'downloadable'>('all');
 
   // Manual form state
   const [manualTitle, setManualTitle] = useState('');
@@ -64,19 +63,18 @@ export default function SearchPage({ books, onPlayTrack }: SearchPageProps) {
       if (searchQuery.length >= 3) {
         setIsSearchingExternal(true);
         try {
-          let results;
-          if (searchMode === 'liberliber') {
-            results = await BookSearchService.searchLiberLiber(searchQuery);
+          let results: ExternalBook[];
+          if (searchMode === 'downloadable') {
+            const [wikisource, gutenberg] = await Promise.all([
+              BookSearchService.searchWikisource(searchQuery),
+              BookSearchService.searchGutenberg(searchQuery)
+            ]);
+            results = [...wikisource, ...gutenberg].filter(book => book.downloadSource);
           } else {
             results = await BookSearchService.unifiedSearch(searchQuery);
           }
 
-          // Metadata cleaning with AI
-          if (results.length > 0) {
-            results = await AIProvider.cleanMetadata(results as any);
-          }
-
-          setExternalResults(results as ExternalBook[]);
+          setExternalResults(results);
         } catch (error) {
           console.error("Search error:", error);
         } finally {
@@ -113,30 +111,54 @@ export default function SearchPage({ books, onPlayTrack }: SearchPageProps) {
   };
 
   const importMutation = useMutation({
-    mutationFn: async (externalBook: any) => {
+    mutationFn: async (externalBook: ExternalBook) => {
       if (!user) throw new Error('Devi essere autenticato per importare libri.');
 
-      let book = await BookService.findBook(externalBook.title, externalBook.author);
+      let filePath: string | undefined;
+      try {
+        if (externalBook.downloadSource) {
+          const text = await BookSearchService.downloadText(externalBook);
+          const safeTitle = externalBook.title.replace(/[<>:"/\\|?*\x00-\x1F]/g, '-').slice(0, 100);
+          const file = new File([text], `${safeTitle || 'libro'}.txt`, { type: 'text/plain;charset=utf-8' });
+          const upload = await BookService.uploadLibraryFile(user.id, file);
+          filePath = upload.filePath;
+        }
 
-      if (!book) {
-        book = await BookService.addBookToCatalog({
-          title: externalBook.title,
-          author: externalBook.author,
-          coverUrl: externalBook.coverUrl,
-          category: externalBook.category || 'Romanzi',
-          description: externalBook.description || externalBook.quote || 'Nessuna descrizione disponibile.',
+        let book = await BookService.findBook(externalBook.title, externalBook.author);
+        if (!book) {
+          book = await BookService.addBookToCatalog({
+            title: externalBook.title,
+            author: externalBook.author,
+            coverUrl: externalBook.coverUrl,
+            category: externalBook.category || 'Romanzi',
+            description: externalBook.description || 'Nessuna descrizione disponibile.',
+            externalUrl: externalBook.externalUrl
+          });
+        }
+
+        await BookService.addReading(user.id, book.id, 'Da Leggere', '', {
+          source_type: filePath ? 'internal' : 'external',
+          file_path: filePath,
           external_url: externalBook.externalUrl
         });
-      }
 
-      return await BookService.addReading(user.id, book.id, 'Da Leggere', '', {
-        source_type: 'external',
-        external_url: externalBook.externalUrl
-      });
+        return { importedText: !!filePath };
+      } catch (error) {
+        if (filePath) {
+          try {
+            await BookService.deleteLibraryFile(filePath);
+          } catch (cleanupError) {
+            console.error('Unable to remove uploaded book after failed import:', cleanupError);
+          }
+        }
+        throw error;
+      }
     },
-    onSuccess: () => {
+    onSuccess: ({ importedText }) => {
       queryClient.invalidateQueries({ queryKey: ['readings'] });
-      alert('Libro importato con successo nel tuo Santuario!');
+      alert(importedText
+        ? 'Testo integrale scaricato e aggiunto alla tua libreria.'
+        : 'Scheda salvata. Il testo completo non è disponibile per il download da questa fonte.');
     },
     onError: (error: any) => {
       alert(`Errore durante l'importazione: ${error.message}`);
@@ -342,10 +364,10 @@ export default function SearchPage({ books, onPlayTrack }: SearchPageProps) {
                   Tutti i Cataloghi
                 </button>
                 <button
-                  onClick={() => setSearchMode('liberliber')}
-                  className={`px-3 py-2 rounded-lg font-sans text-[10px] font-bold uppercase transition-all ${searchMode === 'liberliber' ? 'bg-primary text-white' : 'bg-surface border text-on-surface-variant'}`}
+                  onClick={() => setSearchMode('downloadable')}
+                  className={`px-3 py-2 rounded-lg font-sans text-[10px] font-bold uppercase transition-all ${searchMode === 'downloadable' ? 'bg-primary text-white' : 'bg-surface border text-on-surface-variant'}`}
                 >
-                  Solo Liber Liber
+                  Solo testi integrali
                 </button>
               </div>
             </div>
@@ -384,7 +406,7 @@ export default function SearchPage({ books, onPlayTrack }: SearchPageProps) {
 
           {isSearchingExternal && (
             <div className="flex items-center gap-2 text-xs font-sans text-primary mb-4 animate-pulse">
-               <Loader2 className="w-3.5 h-3.5 animate-spin" /> Consultazione e pulizia cataloghi mondiali in corso...
+               <Loader2 className="w-3.5 h-3.5 animate-spin" /> Consultazione cataloghi in corso...
             </div>
           )}
 
@@ -406,6 +428,11 @@ export default function SearchPage({ books, onPlayTrack }: SearchPageProps) {
                       {book.source !== 'Local' && (
                         <span className="px-2 py-0.5 bg-secondary text-white font-sans font-bold text-[8px] tracking-widest uppercase rounded-full shadow-sm flex items-center gap-1">
                           <Globe className="w-2 h-2" /> {book.source}
+                        </span>
+                      )}
+                      {book.downloadSource && (
+                        <span className="px-2 py-0.5 bg-emerald-700 text-white font-sans font-bold text-[8px] tracking-widest uppercase rounded-full shadow-sm">
+                          TESTO INTEGRALE
                         </span>
                       )}
                       {(book as any).extraLabel && (
@@ -504,10 +531,10 @@ export default function SearchPage({ books, onPlayTrack }: SearchPageProps) {
                   <textarea rows={2} value={manualDescription} onChange={(e) => setManualDescription(e.target.value)} className="w-full px-4 py-2.5 bg-white border rounded-xl text-sm" />
                 </div>
                 <div>
-                  <label className="block text-[10px] font-bold uppercase tracking-widest mb-1.5">Carica File (PDF/ePub)</label>
+                  <label className="block text-[10px] font-bold uppercase tracking-widest mb-1.5">Carica File (PDF/TXT)</label>
                   <input
                     type="file"
-                    accept=".pdf,.epub"
+                    accept=".pdf,.txt"
                     onChange={(e) => setManualFile(e.target.files?.[0] || null)}
                     className="w-full px-4 py-2.5 bg-white border rounded-xl text-[10px] file:mr-4 file:py-1 file:px-3 file:rounded-full file:border-0 file:text-[10px] file:font-bold file:bg-primary/10 file:text-primary hover:file:bg-primary/20"
                   />
@@ -566,6 +593,11 @@ export default function SearchPage({ books, onPlayTrack }: SearchPageProps) {
                     )}
                   </div>
                 </div>
+                {selectedBookDetail.downloadSource && (
+                  <p className="text-xs text-on-surface-variant">
+                    È disponibile il testo integrale da {selectedBookDetail.downloadSource.provider}. Verrà copiato nel tuo spazio privato Supabase; la fonte originale e le informazioni sui diritti restano consultabili dal link sopra.
+                  </p>
+                )}
                 <div className="border-t pt-5 flex justify-between items-center">
                   {selectedBookDetail.source === 'Local' || isBookInLibrary(selectedBookDetail.title, selectedBookDetail.author) ? (
                     <div className="flex items-center gap-2 text-green-600 font-sans font-bold text-[10px] uppercase tracking-widest">
@@ -573,7 +605,7 @@ export default function SearchPage({ books, onPlayTrack }: SearchPageProps) {
                     </div>
                   ) : (
                     <button disabled={importMutation.isPending} onClick={() => handleAddToLibrary(selectedBookDetail)} className="px-4 py-2 bg-primary text-white rounded-xl text-xs font-bold uppercase flex items-center gap-2 disabled:opacity-50">
-                      {importMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />} Importa nel Santuario
+                      {importMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />} {selectedBookDetail.downloadSource ? 'Scarica testo e importa' : 'Salva solo scheda'}
                     </button>
                   )}
                 </div>

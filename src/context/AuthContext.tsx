@@ -92,6 +92,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       email,
       password,
       options: {
+        emailRedirectTo: window.location.origin,
         data: {
           username: username,
         }
@@ -100,24 +101,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
     if (error) return { success: false, error: error.message };
 
-    // The profile creation should ideally be handled by a Supabase trigger on auth.users insert.
-    // However, if we don't have triggers, we can attempt a manual insert here (though less robust).
-    if (data.user) {
-      // Role assignment logic: if email is mariateresarogani@gmail.com, set as Amministratore
-      const role: UserRole = email.toLowerCase() === 'mariateresarogani@gmail.com' ? 'Amministratore' : 'Lettore Silente';
-
-      const { error: profileError } = await supabase
-        .from('profiles')
-        .insert([{
-          user_id: data.user.id,
-          username,
-          role,
-          avatar_url: `https://images.unsplash.com/photo-${1500000000000 + Math.floor(Math.random() * 500000)}?auto=format&fit=crop&q=80&w=150`
-        }]);
-
-      if (profileError) console.error('Error creating profile manually:', profileError);
-    }
-
+    // Il profilo viene creato dal trigger Supabase handle_new_user.
+    // Non duplicare l'inserimento nel frontend: i trigger sono atomici e gestiscono anche i provider OAuth futuri.
     return { success: true };
   };
 

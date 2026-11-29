@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'motion/react';
 import { X, ShieldCheck, Lock, Eye, FileText } from 'lucide-react';
 
 interface FooterProps {
-  onNavigate: (page: 'home' | 'search' | 'library' | 'listen' | 'profile') => void;
+  onNavigate: (page: 'home' | 'search' | 'library' | 'profile') => void;
 }
 
 export default function Footer({ onNavigate }: FooterProps) {
