@@ -268,9 +268,7 @@ export default function HomePage({ onNavigateToLibrary, onOpenChat }: HomePagePr
           {user && (
             <div className="mb-10 md:mb-14 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-6">
               <div className="space-y-1">
-                <p className="font-serif text-2xl md:text-3xl text-on-surface">
-                  Bentornata, {profile?.username || 'Vale'}
-                </p>
+                <p className="font-serif text-2xl md:text-3xl text-on-surface">Ciao Vale</p>
                 <p className="font-sans text-sm text-on-surface-variant/75">
                   Le tue letture ti aspettano, quando vuoi.
                 </p>
@@ -323,7 +321,10 @@ export default function HomePage({ onNavigateToLibrary, onOpenChat }: HomePagePr
               <img
                 src={heroBook.coverUrl}
                 alt={heroBook.title}
-                className="w-full max-w-[300px] md:max-w-[360px] rounded-sm book-shadow object-cover"
+                width={900}
+                height={1348}
+                decoding="async"
+                className="home-cover w-full max-w-[280px] md:max-w-[320px] rounded-sm book-shadow object-cover"
               />
             </motion.button>
 
@@ -334,12 +335,8 @@ export default function HomePage({ onNavigateToLibrary, onOpenChat }: HomePagePr
               className="w-full lg:w-[56%] space-y-6 text-center lg:text-left"
             >
               <div className="space-y-4">
-                <p className="font-sans text-sm text-secondary">
-                  Un piccolo spazio, pensato per te
-                </p>
                 <h1 className="font-serif text-4xl md:text-6xl text-on-surface leading-[1.08] font-medium">
-                  Buon compleanno,
-                  <span className="block text-secondary">Vale</span>
+                  Ciao Vale
                 </h1>
                 <p className="home-letter text-lg md:text-xl text-on-surface-variant max-w-xl mx-auto lg:mx-0">
                   Qui trovi storie scelte per te — da aprire, tenere da parte, o andare a cercare tra gli scaffali.
@@ -407,7 +404,11 @@ export default function HomePage({ onNavigateToLibrary, onOpenChat }: HomePagePr
                   <img
                     src={book.coverUrl}
                     alt={book.title}
-                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                    width={900}
+                    height={1400}
+                    loading="lazy"
+                    decoding="async"
+                    className="home-cover w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
                   />
                 </div>
                 <div className="space-y-1 px-0.5">
@@ -426,11 +427,12 @@ export default function HomePage({ onNavigateToLibrary, onOpenChat }: HomePagePr
       <section className="px-4 md:px-16">
         <div className="max-w-2xl mx-auto text-center space-y-5">
           <Sparkles className="w-5 h-5 text-secondary mx-auto" />
+          <p className="font-serif text-3xl md:text-4xl text-on-surface">Ciao Vale</p>
           <p className="home-letter text-xl md:text-2xl text-on-surface">
-            Ho immaginato questo piccolo spazio per te, Vale: per la tua passione per la letteratura giapponese e per tutte le storie che aspettano di essere scoperte.
+            Ho immaginato questo piccolo spazio per te: per la tua passione per la letteratura giapponese e per tutte le storie che aspettano di essere scoperte.
           </p>
           <p className="font-sans text-sm text-on-surface-variant/75 leading-relaxed">
-            Spero che ogni libro qui ti regali un momento speciale. Buon compleanno.
+            Spero che ogni libro qui ti regali un momento speciale.
           </p>
         </div>
       </section>
