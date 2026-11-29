@@ -376,7 +376,7 @@ export default function HomePage({ onNavigateToLibrary, onOpenChat }: HomePagePr
         </div>
       </section>
 
-      {/* Cards kept: personal shelf for Vale */}
+      {/* Shelf cards: smaller tilted covers break the wall of images */}
       <section className="px-4 md:px-16">
         <div className="max-w-7xl mx-auto">
           <div className="mb-10 md:mb-14 max-w-2xl">
@@ -388,52 +388,58 @@ export default function HomePage({ onNavigateToLibrary, onOpenChat }: HomePagePr
             </p>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-7 gap-y-10">
-            {recommendedBooks.map((book, index) => (
-              <motion.button
-                key={book.id}
-                type="button"
-                initial={{ opacity: 0, y: 16 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true, margin: '-40px' }}
-                transition={{ delay: index * 0.06, duration: 0.45 }}
-                onClick={() => openBookDetails(book)}
-                className="home-book-card group cursor-pointer text-left bg-transparent border-0 p-0"
-              >
-                <div className="w-full aspect-[3/4] overflow-hidden rounded-xl bg-white mb-4 shadow-sm">
-                  <img
-                    src={book.coverUrl}
-                    alt={book.title}
-                    width={900}
-                    height={1400}
-                    loading="lazy"
-                    decoding="async"
-                    className="home-cover w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
-                  />
-                </div>
-                <div className="space-y-1 px-0.5">
-                  <h3 className="font-serif text-lg text-on-surface leading-snug group-hover:text-secondary transition-colors">
-                    {book.title}
-                  </h3>
-                  <p className="font-sans text-sm text-on-surface-variant/70 italic">{book.author}</p>
-                </div>
-              </motion.button>
-            ))}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 md:gap-7">
+            {recommendedBooks.map((book, index) => {
+              const tiltClass = index % 2 === 0 ? 'home-cover-tilt--left' : 'home-cover-tilt--right';
+              return (
+                <motion.button
+                  key={book.id}
+                  type="button"
+                  initial={{ opacity: 0, y: 16 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true, margin: '-40px' }}
+                  transition={{ delay: index * 0.06, duration: 0.45 }}
+                  onClick={() => openBookDetails(book)}
+                  className="home-book-card group cursor-pointer text-left border-0 p-0"
+                >
+                  <div className="home-shelf-card h-full flex flex-col items-center px-5 pt-7 pb-6 md:px-6 md:pt-8 md:pb-7">
+                    <div className={`home-cover-tilt ${tiltClass} mb-5`}>
+                      <img
+                        src={book.coverUrl}
+                        alt={book.title}
+                        width={900}
+                        height={1400}
+                        loading="lazy"
+                        decoding="async"
+                        className="home-cover w-full h-full object-cover rounded-sm book-shadow"
+                      />
+                    </div>
+                    <div className="w-full space-y-1.5 text-center">
+                      <h3 className="font-serif text-lg md:text-xl text-on-surface leading-snug group-hover:text-secondary transition-colors">
+                        {book.title}
+                      </h3>
+                      <p className="font-sans text-sm text-on-surface-variant/70 italic">{book.author}</p>
+                    </div>
+                  </div>
+                </motion.button>
+              );
+            })}
           </div>
         </div>
       </section>
 
-      {/* Quiet letter — no heavy box */}
       <section className="px-4 md:px-16">
-        <div className="max-w-2xl mx-auto text-center space-y-5">
-          <Sparkles className="w-5 h-5 text-secondary mx-auto" />
-          <p className="font-serif text-3xl md:text-4xl text-on-surface">Ciao Vale</p>
-          <p className="home-letter text-xl md:text-2xl text-on-surface">
-            Ho immaginato questo piccolo spazio per te: per la tua passione per la letteratura giapponese e per tutte le storie che aspettano di essere scoperte.
-          </p>
-          <p className="font-sans text-sm text-on-surface-variant/75 leading-relaxed">
-            Spero che ogni libro qui ti regali un momento speciale.
-          </p>
+        <div className="max-w-2xl mx-auto">
+          <div className="home-letter-card text-center space-y-5 px-6 py-9 md:px-10 md:py-11">
+            <Sparkles className="w-5 h-5 text-secondary mx-auto" />
+            <p className="font-serif text-3xl md:text-4xl text-on-surface">Ciao Vale</p>
+            <p className="home-letter text-xl md:text-2xl text-on-surface">
+              Ho immaginato questo piccolo spazio per te: per la tua passione per la letteratura giapponese e per tutte le storie che aspettano di essere scoperte.
+            </p>
+            <p className="font-sans text-sm text-on-surface-variant/75 leading-relaxed">
+              Spero che ogni libro qui ti regali un momento speciale.
+            </p>
+          </div>
         </div>
       </section>
 
@@ -448,22 +454,22 @@ export default function HomePage({ onNavigateToLibrary, onOpenChat }: HomePagePr
             </p>
           </div>
 
-          <div className="space-y-2">
+          <div className="space-y-3">
             {FAQ_ITEMS.map((item, index) => (
               <details
                 key={item.question}
                 open={index === 0}
-                className="group border-b border-surface-container-high py-1"
+                className="home-faq-card group"
               >
-                <summary className="cursor-pointer list-none py-4 font-sans font-medium text-on-surface marker:hidden">
+                <summary className="cursor-pointer list-none px-5 py-4 font-sans font-medium text-on-surface marker:hidden">
                   <span className="flex items-center justify-between gap-4">
                     {item.question}
-                    <span className="text-secondary text-lg leading-none transition-transform group-open:rotate-45" aria-hidden="true">
+                    <span className="text-secondary text-lg leading-none transition-transform group-open:rotate-45 shrink-0" aria-hidden="true">
                       +
                     </span>
                   </span>
                 </summary>
-                <p className="pb-5 pr-6 font-sans text-sm leading-relaxed text-on-surface-variant">
+                <p className="px-5 pb-5 pr-10 font-sans text-sm leading-relaxed text-on-surface-variant">
                   {item.answer}
                 </p>
               </details>
