@@ -40,8 +40,6 @@
 }
 
 html {
-  /* Keep vertical rubber-band from feeling like the page slips away */
-  overscroll-behavior-y: none;
   height: 100%;
 }
 
@@ -52,17 +50,16 @@ body {
   scroll-behavior: smooth;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  overscroll-behavior-y: none;
+  /* Block only sideways browser gestures; keep vertical pull-to-refresh on phones */
   overscroll-behavior-x: none;
   min-height: 100%;
-  /* Prefer vertical scrolling; avoid accidental horizontal browser gestures */
   touch-action: pan-y;
 }
 
 #root,
 .app-shell {
   min-height: 100%;
-  overscroll-behavior: none;
+  overscroll-behavior-x: none;
   touch-action: pan-y;
 }
 
@@ -79,13 +76,13 @@ body {
 
 .home-gift-hero__wash {
   position: absolute;
-  inset: -12% -8% auto;
-  height: min(72vh, 640px);
+  inset: -8% -6% auto;
+  height: min(60vh, 520px);
   background-size: cover;
-  background-position: center 20%;
-  filter: blur(28px) saturate(0.85);
-  opacity: 0.28;
-  transform: scale(1.12);
+  background-position: center 18%;
+  filter: blur(40px) saturate(0.7);
+  opacity: 0.18;
+  transform: scale(1.08);
   z-index: -2;
 }
 
@@ -94,8 +91,14 @@ body {
   inset: 0;
   z-index: -1;
   background:
-    linear-gradient(180deg, rgba(251, 249, 246, 0.55) 0%, rgba(251, 249, 246, 0.92) 58%, #fbf9f6 100%),
-    radial-gradient(ellipse 70% 55% at 70% 20%, rgba(124, 84, 84, 0.08), transparent 60%);
+    linear-gradient(180deg, rgba(251, 249, 246, 0.72) 0%, rgba(251, 249, 246, 0.94) 55%, #fbf9f6 100%),
+    radial-gradient(ellipse 70% 55% at 70% 20%, rgba(124, 84, 84, 0.06), transparent 60%);
+}
+
+.home-cover {
+  image-rendering: auto;
+  -webkit-backface-visibility: hidden;
+  backface-visibility: hidden;
 }
 
 .home-letter {
