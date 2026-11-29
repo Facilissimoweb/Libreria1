@@ -44,6 +44,12 @@ const INFO_SECTIONS = [
     title: "5. RITROVA NOTE E CHIEDI A RÙ",
     icon: <NotebookPen className="w-6 h-6" />,
     text: "La sezione Note raccoglie i tuoi appunti. Il pulsante della chat Rù, in basso, permette di chiedere consigli o approfondimenti: le funzioni AI sono disponibili quando il servizio è configurato. Non servono per cercare, importare o leggere i libri."
+  },
+  {
+    id: 'chat',
+    title: "6. CHAT RÙ: PARLA, APPROFONDISCI, SCARICA",
+    icon: <MessageCircle className="w-6 h-6" />,
+    text: "Apri la chat dal pulsante in basso a destra. Rù usa Gemini per rispondere con paragrafi, titoli ed elenchi; durante la conversazione considera gli ultimi 20 messaggi, ma non consulta automaticamente i libri o le note della tua Libreria. Se hai effettuato l'accesso, usa “Salva in Note” per conservare tutta la conversazione. Puoi scrivere oppure usare il microfono: la voce viene trascritta e inviata come testo, se il browser supporta la funzione e ha il permesso di accesso. Sotto ogni risposta puoi scaricare quel messaggio in TXT; il PDF e il download dell'intera conversazione non sono disponibili. Evita di condividere dati personali o sensibili."
   }
 ];
 

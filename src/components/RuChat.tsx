@@ -1,12 +1,22 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { MessageSquare, Send, X, Bot, User, Sparkles, Loader2, Mic, MicOff, Download, ExternalLink, FileText, Smartphone, LayoutGrid } from 'lucide-react';
+import { MessageSquare, Send, X, Bot, User, Sparkles, Loader2, Mic, MicOff, Download, ExternalLink, FileText, Smartphone, LayoutGrid, BookmarkPlus } from 'lucide-react';
 import { AIProvider } from '../utils/aiProvider';
 import { ApiKeyManager } from '../utils/apiKeys';
+import { DiaryService } from '../utils/database';
+import { useAuth } from '../context/AuthContext';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 interface Message {
   role: 'user' | 'assistant';
   content: string;
+}
+
+interface RuChatProps {
+  isOpen: boolean;
+  onOpen: () => void;
+  onClose: () => void;
+  onNavigateToProfile: () => void;
 }
 
 // Simple markdown-ish formatter for bold and links
@@ -54,8 +64,9 @@ const FormattedMessage = ({ content, isUser }: { content: string; isUser: boolea
   );
 };
 
-export default function RuChat() {
-  const [isOpen, setIsOpen] = useState(false);
+export default function RuChat({ isOpen, onOpen, onClose, onNavigateToProfile }: RuChatProps) {
+  const { user } = useAuth();
+  const queryClient = useQueryClient();
   const [messages, setMessages] = useState<Message[]>([
     {
       role: 'assistant',
@@ -65,8 +76,35 @@ export default function RuChat() {
   const [input, setInput] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const [isListening, setIsListening] = useState(false);
+  const [saveFeedback, setSaveFeedback] = useState('');
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const recognitionRef = useRef<any>(null);
+
+  const saveConversationMutation = useMutation({
+    mutationFn: async () => {
+      if (!user) throw new Error('Accedi per salvare la conversazione.');
+
+      const savedAt = new Date();
+      const content = messages
+        .map(message => `${message.role === 'user' ? 'Tu' : 'Rù'}:\n${message.content}`)
+        .join('\n\n');
+
+      return DiaryService.addNote({
+        user_id: user.id,
+        title: `Conversazione con Rù · ${savedAt.toLocaleString('it-IT')}`,
+        content
+      });
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['notes', user?.id] });
+      setSaveFeedback('Conversazione salvata nelle Note.');
+    },
+    onError: (error) => {
+      setSaveFeedback(error instanceof Error
+        ? `Impossibile salvare la conversazione: ${error.message}`
+        : 'Impossibile salvare la conversazione. Riprova.');
+    }
+  });
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -84,6 +122,7 @@ export default function RuChat() {
     const userMessage = messageToSend.trim();
     const newMessages: Message[] = [...messages, { role: 'user', content: userMessage }];
 
+    setSaveFeedback('');
     setInput('');
     setMessages(newMessages);
     setIsLoading(true);
@@ -165,12 +204,22 @@ export default function RuChat() {
     URL.revokeObjectURL(url);
   };
 
+  const handleSaveConversation = () => {
+    if (!user) {
+      onNavigateToProfile();
+      return;
+    }
+    setSaveFeedback('');
+    saveConversationMutation.mutate();
+  };
+
   return (
     <>
       {/* Chat Toggle Button */}
       <button
-        onClick={() => setIsOpen(true)}
+        onClick={onOpen}
         className="fixed bottom-6 right-6 p-4 bg-primary text-white rounded-full shadow-lg hover:scale-110 transition-all cursor-pointer z-40 flex items-center justify-center"
+        aria-label="Apri la chat Rù"
       >
         <MessageSquare className="w-6 h-6" />
       </button>
@@ -197,8 +246,9 @@ export default function RuChat() {
               </div>
               <div className="flex items-center gap-2">
                 <button
-                  onClick={() => setIsOpen(false)}
+                  onClick={onClose}
                   className="hover:bg-white/20 p-2 rounded-full transition-colors cursor-pointer"
+                  aria-label="Chiudi la chat"
                 >
                   <X className="w-5 h-5" />
                 </button>
@@ -207,6 +257,23 @@ export default function RuChat() {
 
             {/* Quick Actions */}
             <div className="px-4 py-2 bg-surface-container-low border-b border-surface-container-high flex gap-2 overflow-x-auto no-scrollbar">
+              <button
+                onClick={handleSaveConversation}
+                disabled={saveConversationMutation.isPending || isLoading}
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-white border border-surface-container-high rounded-full text-[10px] font-bold text-primary hover:bg-primary/5 transition-colors whitespace-nowrap shadow-sm disabled:opacity-50"
+                title={user ? 'Salva tutta la conversazione nelle Note' : 'Accedi per salvare la conversazione nelle Note'}
+              >
+                {saveConversationMutation.isPending
+                  ? <Loader2 className="w-3 h-3 animate-spin" />
+                  : <BookmarkPlus className="w-3 h-3" />}
+                {saveConversationMutation.isPending
+                  ? 'SALVATAGGIO...'
+                  : isLoading
+                    ? 'RÙ STA RISPONDENDO...'
+                    : user
+                      ? 'SALVA IN NOTE'
+                      : 'ACCEDI PER SALVARE'}
+              </button>
               <button
                 onClick={startTarotReading}
                 disabled={isLoading}
@@ -225,6 +292,11 @@ export default function RuChat() {
                 SUPPORTO TECNICO
               </a>
             </div>
+            {saveFeedback && (
+              <p role="status" className={`px-4 py-2 text-xs ${saveConversationMutation.isError ? 'text-red-700' : 'text-primary'}`}>
+                {saveFeedback}
+              </p>
+            )}
 
             {/* Messages */}
             <div className="flex-1 overflow-y-auto p-4 space-y-6 font-sans text-[14px]">

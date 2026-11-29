@@ -244,7 +244,7 @@ export default function NotesPage() {
 
               <div className="space-y-4">
                 <h4 className="font-serif text-2xl md:text-3xl text-on-surface font-semibold italic">{note.title}</h4>
-                <div className="notebook-line text-lg md:text-xl text-on-surface-variant/90 font-serif leading-[2.8rem] md:leading-[3.2rem] italic pl-4 md:pl-6 border-l-2 border-red-200/50">
+                <div className="notebook-line whitespace-pre-wrap text-lg md:text-xl text-on-surface-variant/90 font-serif leading-[2.8rem] md:leading-[3.2rem] italic pl-4 md:pl-6 border-l-2 border-red-200/50">
                   {note.content}
                 </div>
               </div>

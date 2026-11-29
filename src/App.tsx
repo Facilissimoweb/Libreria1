@@ -19,6 +19,7 @@ import { useAuth } from './context/AuthContext';
 export default function App() {
   const { user, isAuthenticated } = useAuth();
   const [currentPage, setCurrentPage] = useState<'home' | 'search' | 'library' | 'diary' | 'profile' | 'reader'>('home');
+  const [isChatOpen, setIsChatOpen] = useState(false);
 
   const pagesOrder: Array<typeof currentPage> = ['home', 'search', 'library', 'reader', 'diary', 'profile'];
 
@@ -86,6 +87,7 @@ export default function App() {
           <HomePage 
             books={books}
             onNavigateToLibrary={() => setCurrentPage('library')}
+            onOpenChat={() => setIsChatOpen(true)}
           />
         );
       case 'search':
@@ -120,7 +122,7 @@ export default function App() {
           />
         );
       default:
-        return <HomePage books={books} onNavigateToLibrary={() => setCurrentPage('library')} />;
+        return <HomePage books={books} onNavigateToLibrary={() => setCurrentPage('library')} onOpenChat={() => setIsChatOpen(true)} />;
     }
   };
 
@@ -163,7 +165,15 @@ export default function App() {
       </main>
 
       <Footer onNavigate={setCurrentPage} />
-      <RuChat />
+      <RuChat
+        isOpen={isChatOpen}
+        onOpen={() => setIsChatOpen(true)}
+        onClose={() => setIsChatOpen(false)}
+        onNavigateToProfile={() => {
+          setIsChatOpen(false);
+          setCurrentPage('profile');
+        }}
+      />
     </div>
   );
 }

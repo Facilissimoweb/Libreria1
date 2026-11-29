@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { BookOpen, Sparkles, Mail, CheckCircle2, Bookmark, Heart, X, ArrowRight, Loader2 } from 'lucide-react';
+import { BookOpen, Sparkles, Mail, CheckCircle2, Bookmark, Heart, X, ArrowRight, Loader2, MessageCircle } from 'lucide-react';
 import { Book } from '../types';
 import { useAuth } from '../context/AuthContext';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -9,9 +9,37 @@ import { BookService } from '../utils/database';
 interface HomePageProps {
   books: Book[];
   onNavigateToLibrary: () => void;
+  onOpenChat: () => void;
 }
 
-export default function HomePage({ books, onNavigateToLibrary }: HomePageProps) {
+const FAQ_ITEMS = [
+  {
+    question: 'Da dove comincio per usare la biblioteca?',
+    answer: 'Dal menu apri Ricerca e scegli “Testi gratuiti integrali” per trovare opere da importare. Dalla scheda puoi scaricare il testo e aggiungerlo alla Libreria; puoi anche caricare un tuo PDF o TXT. Apri poi il libro dalla Libreria per leggere e salvare i progressi.'
+  },
+  {
+    question: 'Devo registrarmi?',
+    answer: 'Puoi esplorare il sito, ma per conservare i libri nella tua Libreria, i progressi di lettura e gli appunti ti serve un account. Accedi o registrati dall’Area personale.'
+  },
+  {
+    question: 'Che cosa posso chiedere a Rù?',
+    answer: 'Rù è la guida letteraria della chat: puoi chiedere consigli di lettura, approfondimenti e parlare anche di altri argomenti. Gemini aiuta a comporre risposte ampie e organizzate in paragrafi, titoli ed elenchi. Puoi anche chiedere una lettura simbolica dei Tarocchi.'
+  },
+  {
+    question: 'Come funziona il contesto della chat?',
+    answer: 'Rù usa Gemini e invia al servizio il contesto degli ultimi 20 messaggi della conversazione, così può rispondere tenendo conto di ciò che vi siete appena detti. Non consulta automaticamente i libri o le note della tua Libreria. La chat non conserva la conversazione dopo aver ricaricato la pagina, ma se accedi puoi salvarla nelle Note con il pulsante “Salva in Note”. Evita di condividere dati personali o sensibili.'
+  },
+  {
+    question: 'Posso parlare invece di scrivere?',
+    answer: 'Sì: tocca l’icona del microfono nella chat e consenti l’accesso al microfono quando il browser lo richiede. La voce viene trascritta in testo e inviata a Rù; il riconoscimento vocale dipende dal browser e dai relativi permessi.'
+  },
+  {
+    question: 'Posso scaricare le risposte della chat?',
+    answer: 'Sotto ogni risposta di Rù trovi “Scarica”: salva quel singolo messaggio in formato TXT. Al momento non è disponibile il download in PDF né quello dell’intera conversazione.'
+  }
+];
+
+export default function HomePage({ books, onNavigateToLibrary, onOpenChat }: HomePageProps) {
   const { user, profile } = useAuth();
   const queryClient = useQueryClient();
   const [selectedBook, setSelectedBook] = useState<Book | null>(null);
@@ -236,6 +264,53 @@ export default function HomePage({ books, onNavigateToLibrary }: HomePageProps) 
               </div>
             </motion.div>
           ))}
+        </div>
+      </section>
+
+      {/* FAQ */}
+      <section className="max-w-4xl mx-auto py-4" aria-labelledby="faq-title">
+        <div className="text-center mb-8 space-y-2">
+          <span className="inline-flex items-center gap-2 text-primary font-sans font-semibold text-xs tracking-widest uppercase">
+            <MessageCircle className="w-4 h-4" />
+            Una guida per iniziare
+          </span>
+          <h2 id="faq-title" className="font-serif text-3xl md:text-4xl text-on-surface font-medium">
+            Domande frequenti
+          </h2>
+          <p className="font-sans text-sm md:text-base text-on-surface-variant/80 max-w-2xl mx-auto leading-relaxed">
+            Come orientarti nella biblioteca e usare al meglio la chat di Rù.
+          </p>
+        </div>
+
+        <div className="space-y-3">
+          {FAQ_ITEMS.map((item, index) => (
+            <details
+              key={item.question}
+              open={index === 0}
+              className="group rounded-2xl border border-surface-container-high bg-white/70 px-5 md:px-6 shadow-sm"
+            >
+              <summary className="cursor-pointer list-none py-4 font-sans font-semibold text-on-surface marker:hidden">
+                <span className="flex items-center justify-between gap-4">
+                  {item.question}
+                  <span className="text-primary text-xl leading-none transition-transform group-open:rotate-45" aria-hidden="true">+</span>
+                </span>
+              </summary>
+              <p className="pb-5 pr-8 font-sans text-sm md:text-base leading-relaxed text-on-surface-variant">
+                {item.answer}
+              </p>
+            </details>
+          ))}
+        </div>
+
+        <div className="mt-7 flex justify-center">
+          <button
+            type="button"
+            onClick={onOpenChat}
+            className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 font-sans text-sm font-semibold text-white shadow-sm transition hover:opacity-90 cursor-pointer"
+          >
+            <MessageCircle className="w-4 h-4" />
+            Prova la chat di Rù
+          </button>
         </div>
       </section>
 
