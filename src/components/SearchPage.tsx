@@ -1,31 +1,43 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
-  Search, Compass, Heart, ArrowRight, Sparkles, Filter, Leaf, BookOpen,
-  Coffee, HelpCircle, X, CheckSquare, Globe, Plus, Loader2, ExternalLink
+  Search, Compass, Heart, Sparkles, Filter, Leaf, Coffee, HelpCircle, X, CheckSquare,
+  Globe, Plus, Loader2, ExternalLink, ShoppingBag, ArrowRight,
 } from 'lucide-react';
 import { Book } from '../types';
+import { CURATED_HOME_BOOKS, MOOD_READING_MAP } from '../data';
 import { BookSearchService, ExternalBook } from '../utils/bookSearch';
-import { BookService, DiaryService } from '../utils/database';
+import { BookService } from '../utils/database';
 import { useAuth } from '../context/AuthContext';
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AIProvider } from '../utils/aiProvider';
 import { getBuyLinks } from '../utils/buyLinks';
 
 interface SearchPageProps {
   books: Book[];
+  onNavigateToLibrary?: () => void;
 }
 
-export default function SearchPage({ books }: SearchPageProps) {
+type DetailTarget =
+  | { kind: 'external'; book: ExternalBook }
+  | { kind: 'suggestion'; book: Book };
+
+const VIBE_ICONS = {
+  'v-silence': Leaf,
+  'v-nostalgia': Heart,
+  'v-wisdom': Compass,
+  'v-creative': Coffee,
+} as const;
+
+export default function SearchPage({ onNavigateToLibrary }: SearchPageProps) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<'Tutti' | 'Classici' | 'Poesia' | 'Romanzi' | 'Filosofia'>('Tutti');
-  const [selectedBookDetail, setSelectedBookDetail] = useState<ExternalBook | null>(null);
+  const [detailTarget, setDetailTarget] = useState<DetailTarget | null>(null);
   const [isAddingManual, setIsAddingManual] = useState(false);
   const [searchMode, setSearchMode] = useState<'all' | 'downloadable'>('downloadable');
 
-  // Manual form state
   const [manualTitle, setManualTitle] = useState('');
   const [manualAuthor, setManualAuthor] = useState('');
   const [manualCategory, setManualCategory] = useState('Romanzi');
@@ -33,33 +45,37 @@ export default function SearchPage({ books }: SearchPageProps) {
   const [manualFile, setManualFile] = useState<File | null>(null);
   const [isUploading, setIsUploading] = useState(false);
 
-  // External Search State
   const [externalResults, setExternalResults] = useState<ExternalBook[]>([]);
   const [isSearchingExternal, setIsSearchingExternal] = useState(false);
   const [externalSearchError, setExternalSearchError] = useState<string | null>(null);
   const [poeticIntro, setPoeticIntro] = useState<string | null>(null);
   const [isGeneratingIntro, setIsGeneratingIntro] = useState(false);
 
-  // "Prossimo Viaggio" Soul Vibe generator
   const [selectedVibe, setSelectedVibe] = useState<string | null>(null);
-  const [generatedRecommendation, setGeneratedRecommendation] = useState<any | null>(null);
+  const [moodBooks, setMoodBooks] = useState<Book[]>([]);
   const [customVibeInput, setCustomVibeInput] = useState('');
-  const [isGenerating, setIsGenerating] = useState(false);
 
-  // Filter existing library books (passed as props for now, but should ideally come from TanStack Query)
-  const filteredBooks = useMemo(() => {
-    return books.filter((book) => {
-      const matchSearch = 
-        book.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        book.author.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        book.description.toLowerCase().includes(searchQuery.toLowerCase());
-      
+  // Suggestion resolve (same path as Home)
+  const [matches, setMatches] = useState<ExternalBook[]>([]);
+  const [activeMatch, setActiveMatch] = useState<ExternalBook | null>(null);
+  const [commerceIsbn, setCommerceIsbn] = useState<string | undefined>(undefined);
+  const [isResolving, setIsResolving] = useState(false);
+  const [resolveError, setResolveError] = useState<string | null>(null);
+
+  const curatedShowcase = useMemo(() => {
+    return CURATED_HOME_BOOKS.filter((book) => {
       const matchCategory = selectedCategory === 'Tutti' || book.category === selectedCategory;
-      return matchSearch && matchCategory;
-    }).map(b => ({ ...b, source: 'Local' as const }));
-  }, [books, searchQuery, selectedCategory]);
+      if (!matchCategory) return false;
+      if (!searchQuery.trim()) return true;
+      const q = searchQuery.toLowerCase();
+      return (
+        book.title.toLowerCase().includes(q) ||
+        book.author.toLowerCase().includes(q) ||
+        book.description.toLowerCase().includes(q)
+      );
+    });
+  }, [selectedCategory, searchQuery]);
 
-  // Handle External Search Trigger
   useEffect(() => {
     const timer = setTimeout(async () => {
       if (searchQuery.length >= 3) {
@@ -72,7 +88,7 @@ export default function SearchPage({ books }: SearchPageProps) {
             const sources = await Promise.allSettled([
               BookSearchService.searchWikisource(searchQuery),
               BookSearchService.searchGutenberg(searchQuery),
-              BookSearchService.searchLiberLiber(searchQuery)
+              BookSearchService.searchLiberLiber(searchQuery),
             ]);
             const unavailableSources: string[] = [];
             const sourceResults = sources.map((source, index) => {
@@ -81,17 +97,19 @@ export default function SearchPage({ books }: SearchPageProps) {
               return [];
             });
 
-            results = sourceResults.flat().filter(book => book.downloadSource);
-            setExternalSearchError(unavailableSources.length > 0
-              ? `Ricerca parziale: ${unavailableSources.join(', ')} non ${unavailableSources.length === 1 ? 'è disponibile' : 'sono disponibili'}. Mostro comunque i risultati delle altre fonti.`
-              : null);
+            results = sourceResults.flat().filter((book) => book.downloadSource);
+            setExternalSearchError(
+              unavailableSources.length > 0
+                ? `Ricerca parziale: ${unavailableSources.join(', ')} non ${unavailableSources.length === 1 ? 'è disponibile' : 'sono disponibili'}. Mostro comunque i risultati delle altre fonti.`
+                : null
+            );
           } else {
             results = await BookSearchService.unifiedSearch(searchQuery);
           }
 
           setExternalResults(results);
         } catch (error) {
-          console.error("Search error:", error);
+          console.error('Search error:', error);
           setExternalResults([]);
           setExternalSearchError(error instanceof Error ? error.message : 'Ricerca non disponibile al momento.');
         } finally {
@@ -106,27 +124,87 @@ export default function SearchPage({ books }: SearchPageProps) {
     return () => clearTimeout(timer);
   }, [searchQuery, searchMode]);
 
-  const allResults = useMemo(() => {
-    // Prioritize external results when searching
-    if (searchQuery.length >= 3) {
-      return [...externalResults, ...filteredBooks];
-    }
-    return filteredBooks;
-  }, [filteredBooks, externalResults, searchQuery]);
+  const isSearching = searchQuery.length >= 3;
+  const displayResults = isSearching ? externalResults : curatedShowcase;
 
-  // Fetch readings for duplication check
   const { data: readings = [] } = useQuery({
     queryKey: ['readings', user?.id],
-    queryFn: () => user ? BookService.getUserReadings(user.id) : Promise.resolve([]),
+    queryFn: () => (user ? BookService.getUserReadings(user.id) : Promise.resolve([])),
     enabled: !!user,
   });
 
-  const isBookInLibrary = (title: string, author: string) => {
-    return readings.some(r =>
-      r.book?.title.toLowerCase() === title.toLowerCase() &&
-      r.book?.author.toLowerCase() === author.toLowerCase()
+  const isBookInLibrary = (title: string, author: string) =>
+    readings.some(
+      (r) =>
+        r.book?.title.toLowerCase() === title.toLowerCase() &&
+        r.book?.author.toLowerCase() === author.toLowerCase()
     );
+
+  const closeDetail = () => {
+    setDetailTarget(null);
+    setPoeticIntro(null);
+    setMatches([]);
+    setActiveMatch(null);
+    setCommerceIsbn(undefined);
+    setResolveError(null);
+    setIsResolving(false);
   };
+
+  const openSuggestion = (book: Book) => {
+    setPoeticIntro(null);
+    setDetailTarget({ kind: 'suggestion', book });
+  };
+
+  const openExternal = (book: ExternalBook) => {
+    setPoeticIntro(null);
+    setMatches([]);
+    setActiveMatch(book);
+    setCommerceIsbn(book.isbn);
+    setResolveError(null);
+    setIsResolving(false);
+    setDetailTarget({ kind: 'external', book });
+  };
+
+  useEffect(() => {
+    if (!detailTarget || detailTarget.kind !== 'suggestion') return;
+
+    let cancelled = false;
+    const suggestion = detailTarget.book;
+
+    const resolve = async () => {
+      setIsResolving(true);
+      setResolveError(null);
+      setMatches([]);
+      setActiveMatch(null);
+      setCommerceIsbn(undefined);
+      try {
+        const found = await BookSearchService.resolveSuggestion(suggestion.title, suggestion.author);
+        if (cancelled) return;
+        setMatches(found);
+        setActiveMatch(found[0] ?? null);
+        const isbnFromMatch = found.find((book) => book.isbn)?.isbn;
+        if (isbnFromMatch) {
+          setCommerceIsbn(isbnFromMatch);
+        } else {
+          const meta = await BookSearchService.lookupCommerceMeta(suggestion.title, suggestion.author);
+          if (!cancelled) setCommerceIsbn(meta.isbn);
+        }
+        if (found.length === 0) {
+          setResolveError('Nessuna corrispondenza nelle fonti al momento. Puoi comunque salvare la scheda in Libreria.');
+        }
+      } catch (error) {
+        if (cancelled) return;
+        setResolveError(error instanceof Error ? error.message : 'Ricerca non disponibile al momento.');
+      } finally {
+        if (!cancelled) setIsResolving(false);
+      }
+    };
+
+    void resolve();
+    return () => {
+      cancelled = true;
+    };
+  }, [detailTarget]);
 
   const importMutation = useMutation({
     mutationFn: async (externalBook: ExternalBook) => {
@@ -148,14 +226,14 @@ export default function SearchPage({ books }: SearchPageProps) {
             coverUrl: externalBook.coverUrl,
             category: externalBook.category || 'Romanzi',
             description: externalBook.description || 'Nessuna descrizione disponibile.',
-            externalUrl: externalBook.externalUrl
+            externalUrl: externalBook.externalUrl,
           });
         }
 
         await BookService.addReading(user.id, book.id, 'Da Leggere', '', {
           source_type: filePath ? 'internal' : 'external',
           file_path: filePath,
-          external_url: externalBook.externalUrl
+          external_url: externalBook.externalUrl,
         });
 
         return { importedText: !!filePath };
@@ -172,17 +250,59 @@ export default function SearchPage({ books }: SearchPageProps) {
     },
     onSuccess: ({ importedText }) => {
       queryClient.invalidateQueries({ queryKey: ['readings'] });
-      alert(importedText
-        ? 'Testo integrale scaricato e aggiunto alla tua libreria.'
-        : 'Scheda salvata. Il testo completo non è disponibile per il download da questa fonte.');
+      alert(
+        importedText
+          ? 'Testo integrale scaricato e aggiunto a Da Leggere.'
+          : 'Scheda salvata in Da Leggere. Il testo completo non è disponibile da questa fonte.'
+      );
+      closeDetail();
     },
-    onError: (error: any) => {
+    onError: (error: Error) => {
       alert(`Errore durante l'importazione: ${error.message}`);
-    }
+    },
   });
 
-  const handleAddToLibrary = (recBook: any) => {
-    importMutation.mutate(recBook);
+  const saveSuggestionCardMutation = useMutation({
+    mutationFn: async (suggestion: Book) => {
+      if (!user) throw new Error('Devi essere autenticato per salvare libri.');
+
+      let book = await BookService.findBook(suggestion.title, suggestion.author);
+      if (!book) {
+        book = await BookService.addBookToCatalog({
+          title: suggestion.title,
+          author: suggestion.author,
+          coverUrl: suggestion.coverUrl,
+          category: suggestion.category,
+          description: suggestion.description,
+        });
+      }
+
+      await BookService.addReading(user.id, book.id, 'Da Leggere', '', {
+        source_type: 'external',
+      });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['readings'] });
+      alert('Scheda aggiunta in Da Leggere. Potrai importare il testo più tardi da Ricerca.');
+      closeDetail();
+    },
+    onError: (error: Error) => {
+      alert(`Errore durante il salvataggio: ${error.message}`);
+    },
+  });
+
+  const handleImportFromDetail = () => {
+    if (!user) {
+      alert('Accedi per salvare i libri nella tua libreria.');
+      return;
+    }
+    if (activeMatch) {
+      importMutation.mutate(activeMatch);
+      return;
+    }
+    if (detailTarget?.kind === 'suggestion') {
+      saveSuggestionCardMutation.mutate(detailTarget.book);
+    }
   };
 
   const handleManualSubmit = async (e: React.FormEvent) => {
@@ -200,19 +320,18 @@ export default function SearchPage({ books }: SearchPageProps) {
         sourceType = 'internal';
       }
 
-      // Add to catalog and library
       const book = await BookService.addBookToCatalog({
         title: manualTitle,
         author: manualAuthor,
-        category: manualCategory as any,
-        description: manualDescription || 'Caricamento manuale nel Santuario.',
+        category: manualCategory as Book['category'],
+        description: manualDescription || 'Caricamento manuale.',
         coverUrl: 'https://images.unsplash.com/photo-1543004218-ee14110497f8?auto=format&fit=crop&q=80&w=300',
-        file_url: filePath // Passing file path to catalog as file_url
+        file_url: filePath,
       });
 
       await BookService.addReading(user.id, book.id, 'Da Leggere', '', {
         source_type: sourceType,
-        file_path: filePath
+        file_path: filePath,
       });
 
       queryClient.invalidateQueries({ queryKey: ['readings'] });
@@ -221,126 +340,88 @@ export default function SearchPage({ books }: SearchPageProps) {
       setManualAuthor('');
       setManualDescription('');
       setManualFile(null);
-      alert('Libro aggiunto con successo al Santuario!');
-    } catch (err: any) {
-      alert("Errore durante il salvataggio: " + err.message);
+      alert('Libro aggiunto in Da Leggere.');
+    } catch (err: unknown) {
+      alert('Errore durante il salvataggio: ' + (err instanceof Error ? err.message : String(err)));
     } finally {
       setIsUploading(false);
     }
   };
 
-  const handleAskRu = async (book: ExternalBook) => {
+  const handleAskRu = async (title: string, author: string) => {
     setIsGeneratingIntro(true);
     setPoeticIntro(null);
     try {
-      const intro = await AIProvider.generatePoeticIntro(book.title, book.author);
+      const intro = await AIProvider.generatePoeticIntro(title, author);
       setPoeticIntro(intro);
-    } catch (error: any) {
-      setPoeticIntro(`Rù sta meditando profondamente in questo momento (${error.message}). Riprova più tardi.`);
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : 'errore';
+      setPoeticIntro(`Rù sta meditando profondamente in questo momento (${message}). Riprova più tardi.`);
     } finally {
       setIsGeneratingIntro(false);
     }
   };
 
-  const handleOpenDetail = (book: ExternalBook) => {
-    setPoeticIntro(null);
-    setSelectedBookDetail(book);
-  };
-
-  // VIBES remain the same...
-  const VIBES = [
-    { 
-      id: 'v-silence', 
-      label: 'Silenzio Rigenerante', 
-      icon: Leaf,
-      vibeText: "Cerchi rifugio dal rumore quotidiano, desideri uno spazio di raccoglimento puro.",
-      presents: {
-        title: "L'Arte del Silenzio",
-        author: "S. Moretti",
-        coverUrl: "https://lh3.googleusercontent.com/aida-public/AB6AXuCgGMy2sillD5zq2-3a-nZV7mxdkPpVrLQAFba2wxE9cQ_Hh3IgAJkC1aQat6CYwtkI66SC-lxHhA_BcbhAiJq_w06tnWsdmOB03ieJCC1PfNFJXI0sDBb9sz6ajkNeSyQpePWx_IZgpqKFZELfwck5ciEhDP7Q32ZPaNShEogqJ_pGuotW4-msDkS2aW6mv3vvfUYuuIlpqzSplY-TTKmSxyWfDBOGuobEqwN-RfVdqN3FOkiUFcZc91LL87YVIHjyQmLdxqlqSFCO",
-        quote: "«Il silenzio non è vuoto; è colmo di risposte che attendono soltanto che la mente deponga le sue vecchie armature.»",
-        travelDest: "Un cammino solitario tra i boschi infiniti del nord.",
-        duration: "Consigliato per un weekend contemplativo."
-      }
-    },
-    { 
-      id: 'v-nostalgia', 
-      label: 'Dolce Nostalgia', 
-      icon: Heart,
-      vibeText: "Hai voglia di perderti in ricordi caldi, atmosfere sfumate e legami indissolubili del passato.",
-      presents: {
-        title: "Sussurri d'Inverno",
-        author: "Marco Polo",
-        coverUrl: "https://lh3.googleusercontent.com/aida-public/AB6AXuB60Icjjz_kD5Z9E_whxbtzBIh3NC6FBcxqA0bm5ym1Uugq8hVBpWBha5FenVBDim4YFpRHT3Gl1wQvQGXuNTZaO12iH4hB_26MNxgjpHESk-I_itCk6GJHNBPJE7EmAa8IlVuWCRva_6i1yTdJUvqUTIFa5a_DJtq4p3LrfpDa_4N8QxUOt0LH6BdSH6KMsphsVIBRJoE_JDCjoJ8ft5_gvY362_XeXnfTdhHsN8vtQgbIZ7-4pv0yPDUCyWky-eqGutydIB-N0NC0",
-        quote: "«Scrivere è sempre ricordare dove abbiamo lasciato il calore quando abbiamo cominciato a camminare da soli...»",
-        travelDest: "Una tazza di tè fumante accanto a un camino acceso mentre la neve imbianca le strade.",
-        duration: "Perfetto per i pomeriggi piovosi di quiete."
-      }
-    },
-    { 
-      id: 'v-wisdom', 
-      label: 'Fame di Saggezza', 
-      icon: Compass,
-      vibeText: "Desideri esplorare le grandi domande esistenziali, comprendere la natura dell'essere e dell'estetica.",
-      presents: {
-        title: "L'Orizzonte Invisibile",
-        author: "Elena Valli",
-        coverUrl: "https://lh3.googleusercontent.com/aida-public/AB6AXuBdkuYQqwE42bhMaCrxQEGJO21qPLDamQODobpWZXIu_KKp93jMDC-bfl89o1nVK0c87FzbQhlqxjvj-J0skZHBTmEni0qgiQy-aqXCdeXVHqB4iYS6PT9tY9YoEE-kqV2eQGHijewqyh38kVie-tEPMJhluTOCn6KWmp9E8ISCbUY8LbatJtYQa4qhEcaEYysjSvOgsOSqx6JROtNGl-AqT9SuAknMVNe8xf9YrtqvMBd1gjVyaYsryhCP0OIW8iwj9tvOeRH4-U5u",
-        quote: "«L'essenziale si nasconde negli interstizi della nostra fretta; solo fermandosi si impara di nuovo a vedere oltre la superficie.»",
-        travelDest: "Un viaggio filosofico nel profondo Oriente, ascoltando la voce dei fiumi.",
-        duration: "Un classico intramontabile che richiede mente calma."
-      }
-    },
-    { 
-      id: 'v-creative', 
-      label: 'Inquietudine Creativa', 
-      icon: Coffee,
-      vibeText: "Sentimento di fervore intellettuale, desiderio di stravolgere schemi ordinari e nutrire l'immaginazione.",
-      presents: {
-        title: "Frammenti di Luce",
-        author: "Luisa D'Amico",
-        coverUrl: "https://lh3.googleusercontent.com/aida-public/AB6AXuC2JqOxCiFEDTVvUa202BQ9lplqmq2G8tThJ5ZYdoqZ3rLHr77yjdrgmPzUUeEArBATYugRSJdzTfNCHPrat17ZGkXv4GPDOpFMotQBDEq6pQIvKxcRb9IMly7Bgj1eU-aa_6za_AFI-62HCVjvDF_1rDc1F9dRl20S_kjoRpoZ2N0NLivuA9FOLA-TViWqwAwHaC_KtbKlrBPEnPsHp2kfPCOqrqS4wpJZsD4tOkD2meru2pfocBNP4HuG9qrUv9iG7xSQi6gDevwU",
-        quote: "«Le crepe nella tazza sono canali da cui fluisce la vera illuminazione; non nascondere le tue ferite, sono l'unica sorgente di poesia.»",
-        travelDest: "Un soggiorno artistico nei quartieri storici di Kyoto o Parigi.",
-        duration: "Incintezza che ispira, ideale per prendere appunti personali."
-      }
-    }
-  ];
-
   const handleSelectVibe = (vibeId: string) => {
     setSelectedVibe(vibeId);
-    setIsGenerating(true);
-    setGeneratedRecommendation(null);
-    setTimeout(() => {
-      const match = VIBES.find(v => v.id === vibeId);
-      if (match) setGeneratedRecommendation(match.presents);
-      setIsGenerating(false);
-    }, 1200);
+    const mood = MOOD_READING_MAP[vibeId];
+    if (!mood) {
+      setMoodBooks([]);
+      return;
+    }
+    setMoodBooks(
+      mood.bookIds
+        .map((id) => CURATED_HOME_BOOKS.find((book) => book.id === id))
+        .filter((book): book is Book => Boolean(book))
+    );
   };
 
   const handleCustomVibeSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!customVibeInput.trim()) return;
-    setIsGenerating(true);
-    setGeneratedRecommendation(null);
+    const q = customVibeInput.trim().toLowerCase();
+    if (!q) return;
     setSelectedVibe('custom');
-    setTimeout(() => {
-      const index = Math.abs(customVibeInput.length % VIBES.length);
-      const match = VIBES[index];
-      setGeneratedRecommendation({
-        title: match.presents.title,
-        author: match.presents.author,
-        coverUrl: match.presents.coverUrl,
-        quote: `«Nel profondo di "${customVibeInput}", l'universo svela la sua risposta più dolce. Ogni cammino di lettura è un viaggio per ritrovarsi.»`,
-        travelDest: "Un santuario sconosciuto nascosto nel cuore di un antico borgo di collina.",
-        duration: "Un'esperienza letteraria magica creata unicamente per la tua giornata."
-      });
-      setIsGenerating(false);
-    }, 1500);
+    const scored = CURATED_HOME_BOOKS.map((book) => {
+      const hay = `${book.title} ${book.author} ${book.description}`.toLowerCase();
+      let score = 0;
+      for (const token of q.split(/\s+/).filter(Boolean)) {
+        if (hay.includes(token)) score += 1;
+      }
+      return { book, score };
+    })
+      .filter((row) => row.score > 0)
+      .sort((a, b) => b.score - a.score)
+      .map((row) => row.book);
+
+    setMoodBooks(scored.length > 0 ? scored.slice(0, 3) : CURATED_HOME_BOOKS.slice(0, 2));
   };
 
+  const selectedSuggestion = detailTarget?.kind === 'suggestion' ? detailTarget.book : null;
+  const selectedExternal = detailTarget?.kind === 'external' ? detailTarget.book : null;
+  const detailTitle = selectedExternal?.title || selectedSuggestion?.title || '';
+  const detailAuthor = selectedExternal?.author || selectedSuggestion?.author || '';
+  const detailCover = activeMatch?.coverUrl || selectedExternal?.coverUrl || selectedSuggestion?.coverUrl || '';
+  const detailDescription =
+    activeMatch?.description || selectedExternal?.description || selectedSuggestion?.description || '';
+  const alreadySaved =
+    detailTitle && detailAuthor
+      ? isBookInLibrary(detailTitle, detailAuthor) ||
+        (activeMatch ? isBookInLibrary(activeMatch.title, activeMatch.author) : false)
+      : false;
+  const isSaving = importMutation.isPending || saveSuggestionCardMutation.isPending;
+  const shownIsbn = activeMatch?.isbn || selectedExternal?.isbn || commerceIsbn;
+  const buyLinks =
+    detailTitle && detailAuthor
+      ? getBuyLinks({
+          title: activeMatch?.title || detailTitle,
+          author: activeMatch?.author || detailAuthor,
+          isbn: shownIsbn,
+        })
+      : [];
+  const selectedMood = selectedVibe && selectedVibe !== 'custom' ? MOOD_READING_MAP[selectedVibe] : null;
+
   return (
-    <motion.div 
+    <motion.div
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
@@ -349,17 +430,21 @@ export default function SearchPage({ books }: SearchPageProps) {
     >
       <div className="space-y-2 text-center md:text-left pt-6 md:pt-10">
         <h1 className="font-serif text-3xl md:text-4xl text-on-surface font-semibold">Esplora la Galleria</h1>
-        <p className="font-sans text-sm text-on-surface-variant/70">Cerca tra i tuoi libri, naviga per categoria o scopri un suggerimento personalizzato.</p>
+        <p className="font-sans text-sm text-on-surface-variant/70">
+          Cerca nei cataloghi, apri i suggerimenti come in Home, oppure scegli un umore e metti i libri in Da Leggere.
+        </p>
       </div>
 
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         <div className="lg:col-span-3 space-y-6">
           <div className="bg-surface-container/40 p-6 rounded-2xl border border-surface-container-high/60 space-y-6 shadow-sm">
             <div className="space-y-2">
-              <label className="font-sans font-semibold text-xs tracking-wider uppercase text-on-surface-variant">Ricerca Libera</label>
+              <label className="font-sans font-semibold text-xs tracking-wider uppercase text-on-surface-variant">
+                Ricerca Libera
+              </label>
               <div className="relative">
-                <input 
-                  type="text" 
+                <input
+                  type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="Titolo, autore..."
@@ -374,20 +459,22 @@ export default function SearchPage({ books }: SearchPageProps) {
               </span>
               <div className="grid grid-cols-1 gap-2">
                 <button
+                  type="button"
                   onClick={() => setSearchMode('all')}
-                  className={`px-3 py-2 rounded-lg font-sans text-[10px] font-bold uppercase transition-all ${searchMode === 'all' ? 'bg-primary text-white' : 'bg-surface border text-on-surface-variant'}`}
+                  className={`px-3 py-2 rounded-lg font-sans text-[10px] font-bold uppercase transition-all cursor-pointer ${searchMode === 'all' ? 'bg-primary text-white' : 'bg-surface border text-on-surface-variant'}`}
                 >
                   Tutti i cataloghi
                 </button>
                 <button
+                  type="button"
                   onClick={() => setSearchMode('downloadable')}
-                  className={`px-3 py-2 rounded-lg font-sans text-[10px] font-bold uppercase transition-all ${searchMode === 'downloadable' ? 'bg-primary text-white' : 'bg-surface border text-on-surface-variant'}`}
+                  className={`px-3 py-2 rounded-lg font-sans text-[10px] font-bold uppercase transition-all cursor-pointer ${searchMode === 'downloadable' ? 'bg-primary text-white' : 'bg-surface border text-on-surface-variant'}`}
                 >
                   Testi gratuiti integrali
                 </button>
               </div>
               <p className="text-[10px] leading-relaxed text-on-surface-variant">
-                La ricerca mostra prima opere con file importabile e licenza verificata. “Tutti i cataloghi” include anche schede e anteprime, non sempre gratuite.
+                Scrivi almeno 3 lettere per cercare nei cataloghi. Senza ricerca vedi i suggerimenti della Home, già collegati a import e acquisto.
               </p>
             </div>
 
@@ -399,6 +486,7 @@ export default function SearchPage({ books }: SearchPageProps) {
                 {(['Tutti', 'Classici', 'Poesia', 'Romanzi', 'Filosofia'] as const).map((cat) => (
                   <button
                     key={cat}
+                    type="button"
                     onClick={() => setSelectedCategory(cat)}
                     className={`w-full text-left px-3.5 py-2 rounded-lg font-sans text-xs font-semibold tracking-wider uppercase transition-all duration-300 cursor-pointer ${
                       selectedCategory === cat ? 'bg-primary text-white shadow-sm' : 'text-on-surface-variant hover:bg-surface-container'
@@ -414,10 +502,13 @@ export default function SearchPage({ books }: SearchPageProps) {
 
         <div className="lg:col-span-9 space-y-4">
           <div className="flex justify-between items-center px-2">
-            <span className="font-sans font-semibold text-xs text-on-surface-variant/70 tracking-widest uppercase">Risultati ({allResults.length})</span>
+            <span className="font-sans font-semibold text-xs text-on-surface-variant/70 tracking-widest uppercase">
+              {isSearching ? `Risultati (${displayResults.length})` : `Suggeriti (${displayResults.length})`}
+            </span>
             <button
+              type="button"
               onClick={() => setIsAddingManual(true)}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-secondary/10 text-secondary rounded-lg font-sans font-bold text-[10px] uppercase tracking-widest transition-all hover:bg-secondary/20"
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-secondary/10 text-secondary rounded-lg font-sans font-bold text-[10px] uppercase tracking-widest transition-all hover:bg-secondary/20 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" /> Aggiungi Manualmente
             </button>
@@ -425,7 +516,7 @@ export default function SearchPage({ books }: SearchPageProps) {
 
           {isSearchingExternal && (
             <div className="flex items-center gap-2 text-xs font-sans text-primary mb-4 animate-pulse">
-               <Loader2 className="w-3.5 h-3.5 animate-spin" /> Consultazione cataloghi in corso...
+              <Loader2 className="w-3.5 h-3.5 animate-spin" /> Consultazione cataloghi in corso...
             </div>
           )}
 
@@ -435,52 +526,77 @@ export default function SearchPage({ books }: SearchPageProps) {
             </p>
           )}
 
-          {allResults.length > 0 ? (
+          {displayResults.length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-              {allResults.map((book) => (
-                <motion.div 
-                  layout
-                  key={book.id}
-                  onClick={() => handleOpenDetail(book as ExternalBook)}
-                  className={`bg-white rounded-xl overflow-hidden shadow-sm hover:shadow-md border cursor-pointer group flex flex-col h-full transform transition-transform hover:-translate-y-1 duration-300 ${
-                    isBookInLibrary(book.title, book.author) ? 'border-primary/30 ring-1 ring-primary/10' : 'border-surface-container-high/40'
-                  }`}
-                >
-                  <div className="aspect-[4/5] bg-surface overflow-hidden relative">
-                    <img src={book.coverUrl} alt={book.title} className="w-full h-full object-cover group-hover:scale-103 transition-transform duration-500" />
-                    <div className="absolute top-3 left-3 flex flex-col gap-1.5">
-                      <span className="px-2.5 py-0.5 bg-surface/90 text-primary font-sans font-semibold text-[9px] tracking-wider uppercase rounded-full shadow-sm">{book.category}</span>
-                      {book.source !== 'Local' && (
-                        <span className="px-2 py-0.5 bg-secondary text-white font-sans font-bold text-[8px] tracking-widest uppercase rounded-full shadow-sm flex items-center gap-1">
-                          <Globe className="w-2 h-2" /> {book.source}
+              {displayResults.map((book) => {
+                const isExternal = 'source' in book && typeof (book as ExternalBook).source === 'string';
+                const external = isExternal ? (book as ExternalBook) : null;
+                const title = book.title;
+                const author = book.author;
+                return (
+                  <motion.button
+                    layout
+                    type="button"
+                    key={`${isExternal ? external?.source : 'curated'}-${book.id}`}
+                    onClick={() => {
+                      if (external && external.source) {
+                        openExternal(external);
+                      } else {
+                        openSuggestion(book as Book);
+                      }
+                    }}
+                    className={`bg-white rounded-xl overflow-hidden shadow-sm hover:shadow-md border cursor-pointer group flex flex-col h-full text-left transform transition-transform hover:-translate-y-1 duration-300 ${
+                      isBookInLibrary(title, author)
+                        ? 'border-primary/30 ring-1 ring-primary/10'
+                        : 'border-surface-container-high/40'
+                    }`}
+                  >
+                    <div className="aspect-[4/5] bg-surface overflow-hidden relative">
+                      <img
+                        src={book.coverUrl}
+                        alt={title}
+                        className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500"
+                      />
+                      <div className="absolute top-3 left-3 flex flex-col gap-1.5">
+                        <span className="px-2.5 py-0.5 bg-surface/90 text-primary font-sans font-semibold text-[9px] tracking-wider uppercase rounded-full shadow-sm">
+                          {book.category}
                         </span>
-                      )}
-                      {book.downloadSource && (
-                        <span className="px-2 py-0.5 bg-emerald-700 text-white font-sans font-bold text-[8px] tracking-widest uppercase rounded-full shadow-sm">
-                          TESTO INTEGRALE
-                        </span>
-                      )}
-                      {(book as any).extraLabel && (
-                        <span className="px-2 py-0.5 bg-primary text-white font-sans font-bold text-[8px] tracking-widest uppercase rounded-full shadow-sm flex items-center gap-1">
-                          <Sparkles className="w-2 h-2" /> {(book as any).extraLabel}
-                        </span>
-                      )}
-                      {isBookInLibrary(book.title, book.author) && (
-                        <span className="px-2 py-0.5 bg-green-500 text-white font-sans font-bold text-[8px] tracking-widest uppercase rounded-full shadow-sm flex items-center gap-1">
-                          <CheckSquare className="w-2 h-2" /> NEL SANTUARIO
-                        </span>
-                      )}
+                        {!isSearching && (
+                          <span className="px-2 py-0.5 bg-primary text-white font-sans font-bold text-[8px] tracking-widest uppercase rounded-full shadow-sm flex items-center gap-1">
+                            <Sparkles className="w-2 h-2" /> Home
+                          </span>
+                        )}
+                        {external?.source && (
+                          <span className="px-2 py-0.5 bg-secondary text-white font-sans font-bold text-[8px] tracking-widest uppercase rounded-full shadow-sm flex items-center gap-1">
+                            <Globe className="w-2 h-2" /> {external.source}
+                          </span>
+                        )}
+                        {external?.downloadSource && (
+                          <span className="px-2 py-0.5 bg-emerald-700 text-white font-sans font-bold text-[8px] tracking-widest uppercase rounded-full shadow-sm">
+                            TESTO INTEGRALE
+                          </span>
+                        )}
+                        {isBookInLibrary(title, author) && (
+                          <span className="px-2 py-0.5 bg-green-500 text-white font-sans font-bold text-[8px] tracking-widest uppercase rounded-full shadow-sm flex items-center gap-1">
+                            <CheckSquare className="w-2 h-2" /> In libreria
+                          </span>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                  <div className="p-4 flex-1 flex flex-col justify-between space-y-3">
-                    <div className="space-y-1">
-                      <h3 className="font-sans font-semibold text-sm text-on-surface group-hover:text-primary transition-colors line-clamp-1">{book.title}</h3>
-                      <p className="font-sans text-xs text-on-surface-variant/80 italic">di {book.author}</p>
+                    <div className="p-4 flex-1 flex flex-col justify-between space-y-3">
+                      <div className="space-y-1">
+                        <h3 className="font-sans font-semibold text-sm text-on-surface group-hover:text-primary transition-colors line-clamp-1">
+                          {title}
+                        </h3>
+                        <p className="font-sans text-xs text-on-surface-variant/80 italic">di {author}</p>
+                      </div>
+                      <p className="font-sans text-xs text-on-surface-variant/70 line-clamp-2 leading-relaxed">
+                        {book.description}
+                      </p>
                     </div>
-                    <p className="font-sans text-xs text-on-surface-variant/70 line-clamp-2 leading-relaxed">{book.description}</p>
-                  </div>
-                </motion.div>
-              ))}
+                  </motion.button>
+                );
+              })}
             </div>
           ) : (
             <div className="bg-white rounded-2xl py-12 px-6 border border-surface-container-high/45 text-center space-y-3">
@@ -498,40 +614,108 @@ export default function SearchPage({ books }: SearchPageProps) {
         </div>
       </section>
 
-      {/* Suggestioni section remains mostly same... */}
-      <section className="bg-surface-container-low rounded-3xl p-8 md:p-12 border border-surface-container/50 space-y-10 player-shadow relative overflow-hidden max-w-6xl mx-auto">
-        {/* ... (rest of the Vibe section) ... */}
+      <section className="bg-surface-container-low rounded-3xl p-8 md:p-12 border border-surface-container/50 space-y-8 player-shadow relative overflow-hidden max-w-6xl mx-auto">
         <div className="text-center md:text-left space-y-3">
           <span className="flex items-center justify-center md:justify-start gap-1.5 font-sans font-semibold text-xs tracking-widest text-secondary uppercase">
-            <Compass className="w-4 h-4" /> Il Tuo Prossimo Viaggio
+            <Compass className="w-4 h-4" /> Organizza per umore
           </span>
           <h2 className="font-serif text-2xl md:text-3xl text-on-surface font-medium">Sintonizza la Lettura</h2>
+          <p className="font-sans text-sm text-on-surface-variant/80 max-w-2xl">
+            Scegli uno stato d’animo: ti mostriamo libri reali della selezione. Aprili per importarli o comprarli, e finiscono in{' '}
+            <strong className="font-semibold text-on-surface">Da Leggere</strong> nella Libreria.
+          </p>
         </div>
+
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           <div className="lg:col-span-5 space-y-4">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              {VIBES.map((v) => {
-                const Icon = v.icon;
+              {Object.entries(MOOD_READING_MAP).map(([id, mood]) => {
+                const Icon = VIBE_ICONS[id as keyof typeof VIBE_ICONS] || Compass;
                 return (
-                  <button key={v.id} onClick={() => handleSelectVibe(v.id)} className={`p-4 rounded-xl border text-left cursor-pointer transition-all duration-300 flex flex-col gap-2 h-32 justify-between ${selectedVibe === v.id ? 'bg-secondary text-white border-secondary' : 'bg-white hover:bg-surface-container border-surface-container-high text-on-surface'}`}>
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => handleSelectVibe(id)}
+                    className={`p-4 rounded-xl border text-left cursor-pointer transition-all duration-300 flex flex-col gap-2 h-32 justify-between ${
+                      selectedVibe === id
+                        ? 'bg-secondary text-white border-secondary'
+                        : 'bg-white hover:bg-surface-container border-surface-container-high text-on-surface'
+                    }`}
+                  >
                     <Icon className="w-5 h-5" />
-                    <div><h4 className="font-sans font-semibold text-xs uppercase">{v.label}</h4></div>
+                    <div>
+                      <h4 className="font-sans font-semibold text-xs uppercase">{mood.label}</h4>
+                      <p className={`mt-1 text-[10px] leading-snug ${selectedVibe === id ? 'text-white/80' : 'text-on-surface-variant/70'}`}>
+                        {mood.hint}
+                      </p>
+                    </div>
                   </button>
                 );
               })}
             </div>
+
+            <form onSubmit={handleCustomVibeSubmit} className="flex gap-2">
+              <input
+                type="text"
+                value={customVibeInput}
+                onChange={(e) => setCustomVibeInput(e.target.value)}
+                placeholder="Descrivi il tuo umore…"
+                className="flex-1 px-3 py-2.5 rounded-xl bg-white border border-surface-container-high text-xs outline-none focus:border-primary"
+              />
+              <button
+                type="submit"
+                className="px-3 py-2.5 rounded-xl bg-primary text-white text-[10px] font-bold uppercase tracking-widest cursor-pointer"
+              >
+                Trova
+              </button>
+            </form>
           </div>
-          <div className="lg:col-span-7">
-            {generatedRecommendation && (
-              <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} className="bg-white rounded-2xl border-2 border-dashed border-secondary/20 p-6 flex flex-col sm:flex-row gap-6">
-                <div className="w-32 flex-shrink-0"><img src={generatedRecommendation.coverUrl} className="w-full rounded-lg shadow-md" /></div>
-                <div className="flex-1 space-y-4">
-                  <h3 className="font-serif text-xl font-semibold">{generatedRecommendation.title}</h3>
-                  <button onClick={() => handleAddToLibrary(generatedRecommendation)} className="w-full py-2.5 bg-secondary text-white rounded-lg text-xs font-bold uppercase flex items-center justify-center gap-1">
-                    {importMutation.isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : <><Plus className="w-3 h-3" /> Metti in Da Leggere</>}
-                  </button>
+
+          <div className="lg:col-span-7 space-y-4">
+            {!selectedVibe && (
+              <div className="bg-white/70 rounded-2xl border border-dashed border-surface-container-high p-6 text-sm text-on-surface-variant">
+                Tocca un umore qui a sinistra: appariranno i libri collegati, pronti da aprire e mettere in Da Leggere.
+              </div>
+            )}
+
+            {selectedVibe && (
+              <div className="space-y-3">
+                <p className="font-sans text-xs uppercase tracking-widest text-on-surface-variant/70 font-semibold">
+                  {selectedMood ? selectedMood.label : 'La tua descrizione'} · {moodBooks.length} letture
+                </p>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {moodBooks.map((book) => (
+                    <button
+                      key={`mood-${book.id}`}
+                      type="button"
+                      onClick={() => openSuggestion(book)}
+                      className="bg-white rounded-2xl border border-surface-container-high p-4 flex gap-4 text-left hover:border-secondary/40 transition cursor-pointer"
+                    >
+                      <img
+                        src={book.coverUrl}
+                        alt={book.title}
+                        className="w-16 aspect-[2/3] object-cover rounded-md shadow-sm flex-shrink-0"
+                      />
+                      <div className="min-w-0 space-y-1.5">
+                        <h3 className="font-serif text-base text-on-surface leading-snug">{book.title}</h3>
+                        <p className="font-sans text-xs text-on-surface-variant/70 italic">di {book.author}</p>
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-widest text-secondary">
+                          Apri scheda <ArrowRight className="w-3 h-3" />
+                        </span>
+                      </div>
+                    </button>
+                  ))}
                 </div>
-              </motion.div>
+                {onNavigateToLibrary && (
+                  <button
+                    type="button"
+                    onClick={onNavigateToLibrary}
+                    className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant hover:text-primary cursor-pointer"
+                  >
+                    Vai alla Libreria → Da Leggere
+                  </button>
+                )}
+              </div>
             )}
           </div>
         </div>
@@ -540,27 +724,59 @@ export default function SearchPage({ books }: SearchPageProps) {
       <AnimatePresence>
         {isAddingManual && (
           <div className="fixed inset-0 bg-black/30 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-            <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="bg-surface max-w-md w-full rounded-2xl p-8 shadow-2xl border border-surface-container-high relative">
-              <button onClick={() => setIsAddingManual(false)} className="absolute top-4 right-4 p-2"><X className="w-4 h-4" /></button>
-              <h3 className="font-serif text-2xl font-semibold mb-6">Aggiungi al Santuario</h3>
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              className="bg-surface max-w-md w-full rounded-2xl p-8 shadow-2xl border border-surface-container-high relative"
+            >
+              <button type="button" onClick={() => setIsAddingManual(false)} className="absolute top-4 right-4 p-2 cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+              <h3 className="font-serif text-2xl font-semibold mb-6">Aggiungi in Da Leggere</h3>
               <form onSubmit={handleManualSubmit} className="space-y-4">
                 <div>
                   <label className="block text-[10px] font-bold uppercase tracking-widest mb-1.5">Titolo</label>
-                  <input type="text" required value={manualTitle} onChange={(e) => setManualTitle(e.target.value)} className="w-full px-4 py-2.5 bg-white border rounded-xl text-sm" />
+                  <input
+                    type="text"
+                    required
+                    value={manualTitle}
+                    onChange={(e) => setManualTitle(e.target.value)}
+                    className="w-full px-4 py-2.5 bg-white border rounded-xl text-sm"
+                  />
                 </div>
                 <div>
                   <label className="block text-[10px] font-bold uppercase tracking-widest mb-1.5">Autore</label>
-                  <input type="text" required value={manualAuthor} onChange={(e) => setManualAuthor(e.target.value)} className="w-full px-4 py-2.5 bg-white border rounded-xl text-sm" />
+                  <input
+                    type="text"
+                    required
+                    value={manualAuthor}
+                    onChange={(e) => setManualAuthor(e.target.value)}
+                    className="w-full px-4 py-2.5 bg-white border rounded-xl text-sm"
+                  />
                 </div>
                 <div>
                   <label className="block text-[10px] font-bold uppercase tracking-widest mb-1.5">Categoria</label>
-                  <select value={manualCategory} onChange={(e) => setManualCategory(e.target.value)} className="w-full px-4 py-2.5 bg-white border rounded-xl text-sm">
-                    {['Romanzi', 'Classici', 'Poesia', 'Filosofia'].map(c => <option key={c} value={c}>{c}</option>)}
+                  <select
+                    value={manualCategory}
+                    onChange={(e) => setManualCategory(e.target.value)}
+                    className="w-full px-4 py-2.5 bg-white border rounded-xl text-sm"
+                  >
+                    {['Romanzi', 'Classici', 'Poesia', 'Filosofia'].map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
                   </select>
                 </div>
                 <div>
                   <label className="block text-[10px] font-bold uppercase tracking-widest mb-1.5">Descrizione (Opzionale)</label>
-                  <textarea rows={2} value={manualDescription} onChange={(e) => setManualDescription(e.target.value)} className="w-full px-4 py-2.5 bg-white border rounded-xl text-sm" />
+                  <textarea
+                    rows={2}
+                    value={manualDescription}
+                    onChange={(e) => setManualDescription(e.target.value)}
+                    className="w-full px-4 py-2.5 bg-white border rounded-xl text-sm"
+                  />
                 </div>
                 <div>
                   <label className="block text-[10px] font-bold uppercase tracking-widest mb-1.5">Carica File (PDF/TXT)</label>
@@ -574,83 +790,221 @@ export default function SearchPage({ books }: SearchPageProps) {
                 <button
                   type="submit"
                   disabled={isUploading}
-                  className="w-full py-3 bg-primary text-white rounded-xl font-bold uppercase tracking-widest text-xs shadow-md mt-4 disabled:opacity-50 flex items-center justify-center gap-2"
+                  className="w-full py-3 bg-primary text-white rounded-xl font-bold uppercase tracking-widest text-xs shadow-md mt-4 disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
                 >
-                   {isUploading ? <><Loader2 className="w-4 h-4 animate-spin" /> Salvataggio...</> : 'Custodisci nel Santuario'}
+                  {isUploading ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" /> Salvataggio...
+                    </>
+                  ) : (
+                    'Salva in Da Leggere'
+                  )}
                 </button>
               </form>
             </motion.div>
           </div>
         )}
 
-        {selectedBookDetail && (
+        {detailTarget && (
           <div className="fixed inset-0 bg-black/30 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-            <motion.div initial={{ scale: 0.95, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.95, opacity: 0 }} className="bg-surface max-w-2xl w-full rounded-2xl overflow-hidden player-shadow border border-surface-container-high relative max-h-[90vh] flex flex-col">
-              <button onClick={() => { setSelectedBookDetail(null); setPoeticIntro(null); }} className="absolute top-4 right-4 p-2 z-10"><X className="w-4 h-4" /></button>
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              className="bg-surface max-w-2xl w-full rounded-2xl overflow-hidden player-shadow border border-surface-container-high relative max-h-[90vh] flex flex-col"
+            >
+              <button
+                type="button"
+                onClick={closeDetail}
+                className="absolute top-4 right-4 p-2 bg-surface-container/50 hover:bg-surface-container rounded-full z-10 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+
               <div className="overflow-y-auto p-6 md:p-8 space-y-6">
                 <div className="flex flex-col sm:flex-row gap-6">
-                  <div className="w-32 sm:w-40 flex-shrink-0"><img src={selectedBookDetail.coverUrl} className="w-full rounded-lg shadow-md" /></div>
-                  <div className="flex-1 space-y-3">
-                    <h3 className="font-serif text-2xl font-medium">{selectedBookDetail.title}</h3>
-                    <p className="font-sans text-sm text-secondary italic">di {selectedBookDetail.author}</p>
-                    {selectedBookDetail.source !== 'Local' && (
-                      <span className="px-2 py-0.5 bg-secondary text-white text-[8px] font-bold uppercase rounded flex items-center gap-1 w-fit"><Globe className="w-2.5 h-2.5" /> {selectedBookDetail.source}</span>
+                  <div className="w-32 sm:w-40 flex-shrink-0 mx-auto sm:mx-0">
+                    <img src={detailCover} alt={detailTitle} className="w-full rounded-lg shadow-md object-cover aspect-[2/3]" />
+                  </div>
+                  <div className="flex-1 space-y-3 text-center sm:text-left">
+                    <div className="space-y-1">
+                      <span className="px-2.5 py-0.5 bg-primary-fixed text-on-primary-fixed-variant font-sans font-semibold text-[10px] tracking-widest uppercase rounded">
+                        {detailTarget.kind === 'suggestion' ? 'Suggerimento' : 'Catalogo'}
+                      </span>
+                      <h3 className="font-serif text-2xl text-on-surface font-medium">{detailTitle}</h3>
+                      <p className="font-sans text-sm text-secondary italic">di {detailAuthor}</p>
+                    </div>
+                    {(activeMatch?.source || selectedExternal?.source) && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-secondary text-white text-[8px] font-bold uppercase rounded w-fit mx-auto sm:mx-0">
+                        <Globe className="w-2.5 h-2.5" /> {activeMatch?.source || selectedExternal?.source}
+                      </span>
                     )}
                   </div>
                 </div>
-                <div className="border-t pt-5 space-y-4">
+
+                <div className="border-t border-surface-container-high pt-5 space-y-3">
                   <div className="flex justify-between items-center">
                     <h4 className="font-serif text-base font-semibold flex items-center gap-2">
-                       Introduzione di Rù
-                       {isGeneratingIntro && <Loader2 className="w-3 h-3 animate-spin text-primary" />}
+                      Introduzione di Rù
+                      {isGeneratingIntro && <Loader2 className="w-3 h-3 animate-spin text-primary" />}
                     </h4>
-                    <div className="flex items-center gap-3">
-                      {!poeticIntro && !isGeneratingIntro && (
-                        <button
-                          onClick={() => handleAskRu(selectedBookDetail)}
-                          className="text-[10px] font-sans font-bold text-secondary hover:text-primary transition-colors flex items-center gap-1 uppercase tracking-widest cursor-pointer"
-                        >
-                          <Sparkles className="w-3 h-3" /> Chiedi a Rù
-                        </button>
-                      )}
-                      {selectedBookDetail.externalUrl && <a href={selectedBookDetail.externalUrl} target="_blank" rel="noopener noreferrer" className="text-[10px] text-primary hover:underline flex items-center gap-1 uppercase tracking-widest font-bold">Leggi Opera <ExternalLink className="w-2.5 h-2.5" /></a>}
-                    </div>
+                    {!poeticIntro && !isGeneratingIntro && (
+                      <button
+                        type="button"
+                        onClick={() => handleAskRu(detailTitle, detailAuthor)}
+                        className="text-[10px] font-sans font-bold text-secondary hover:text-primary transition-colors flex items-center gap-1 uppercase tracking-widest cursor-pointer"
+                      >
+                        <Sparkles className="w-3 h-3" /> Chiedi a Rù
+                      </button>
+                    )}
                   </div>
-
                   <div className="bg-surface-container-low/40 p-4 rounded-lg border-l-4 border-primary italic text-sm text-on-surface-variant/90 min-h-[60px] flex items-center">
                     {isGeneratingIntro ? (
                       <span className="text-xs opacity-50 animate-pulse">Rù sta consultando le stelle per te...</span>
                     ) : (
-                      poeticIntro || (selectedBookDetail.source !== 'Local' ? `«Nel cuore di questo volume esterno, Rù intravede un cammino prezioso. ${selectedBookDetail.description}»` : selectedBookDetail.description)
+                      poeticIntro || detailDescription
                     )}
                   </div>
                 </div>
-                {selectedBookDetail.downloadSource && (
+
+                {detailTarget.kind === 'suggestion' && (
+                  <div className="border-t border-surface-container-high pt-5 space-y-4">
+                    <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-on-surface-variant/70">
+                      <Search className="w-3.5 h-3.5" />
+                      Nelle fonti
+                    </div>
+                    {isResolving ? (
+                      <div className="flex items-center gap-2 text-primary/70 text-sm py-2">
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                        Cerchiamo il titolo nei cataloghi…
+                      </div>
+                    ) : (
+                      <>
+                        {resolveError && (
+                          <p className="text-xs text-on-surface-variant/80 bg-surface-container-low rounded-xl px-3 py-2">
+                            {resolveError}
+                          </p>
+                        )}
+                        {matches.length > 0 && (
+                          <div className="space-y-2">
+                            {matches.slice(0, 4).map((match) => {
+                              const selected = activeMatch?.id === match.id;
+                              return (
+                                <button
+                                  key={`${match.source}-${match.id}`}
+                                  type="button"
+                                  onClick={() => setActiveMatch(match)}
+                                  className={`w-full text-left rounded-xl border px-3 py-2.5 transition cursor-pointer ${
+                                    selected
+                                      ? 'border-primary bg-primary/5'
+                                      : 'border-surface-container-high bg-white hover:bg-surface-container-low'
+                                  }`}
+                                >
+                                  <div className="flex items-start justify-between gap-3">
+                                    <div className="min-w-0">
+                                      <p className="font-sans text-sm font-semibold text-on-surface truncate">{match.title}</p>
+                                      <p className="font-sans text-xs text-on-surface-variant/70 italic truncate">
+                                        {match.author} · {match.source}
+                                      </p>
+                                    </div>
+                                    <span
+                                      className={`shrink-0 text-[9px] font-bold uppercase tracking-widest px-2 py-0.5 rounded-full ${
+                                        match.downloadSource ? 'bg-primary text-white' : 'bg-surface-container text-tertiary'
+                                      }`}
+                                    >
+                                      {match.downloadSource ? 'Testo' : 'Scheda'}
+                                    </span>
+                                  </div>
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                        {activeMatch?.downloadSource && (
+                          <p className="text-xs text-on-surface-variant">
+                            Testo integrale da {activeMatch.downloadSource.provider}: verrà copiato nel tuo spazio privato.
+                            {activeMatch.downloadSource.license && (
+                              <>
+                                {' '}
+                                Licenza:{' '}
+                                <a
+                                  href={activeMatch.downloadSource.licenseUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="underline"
+                                >
+                                  {activeMatch.downloadSource.license}
+                                </a>
+                                .
+                              </>
+                            )}
+                          </p>
+                        )}
+                        {activeMatch?.externalUrl && (
+                          <a
+                            href={activeMatch.externalUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-[10px] text-primary hover:underline uppercase tracking-widest font-bold"
+                          >
+                            Apri fonte <ExternalLink className="w-2.5 h-2.5" />
+                          </a>
+                        )}
+                      </>
+                    )}
+                  </div>
+                )}
+
+                {detailTarget.kind === 'external' && selectedExternal?.downloadSource && (
                   <p className="text-xs text-on-surface-variant">
-                    È disponibile il testo integrale da {selectedBookDetail.downloadSource.provider}. Verrà copiato nel tuo spazio privato Supabase; la fonte originale e le informazioni sui diritti restano consultabili dal link sopra.
-                    {selectedBookDetail.downloadSource.license && (
-                      <> Licenza: <a href={selectedBookDetail.downloadSource.licenseUrl} target="_blank" rel="noopener noreferrer" className="underline">{selectedBookDetail.downloadSource.license}</a>.</>
+                    È disponibile il testo integrale da {selectedExternal.downloadSource.provider}. Verrà copiato nel tuo spazio privato.
+                    {selectedExternal.downloadSource.license && (
+                      <>
+                        {' '}
+                        Licenza:{' '}
+                        <a
+                          href={selectedExternal.downloadSource.licenseUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="underline"
+                        >
+                          {selectedExternal.downloadSource.license}
+                        </a>
+                        .
+                      </>
                     )}
                   </p>
                 )}
-                <div className="border-t pt-5 space-y-3">
+
+                {detailTarget.kind === 'external' && selectedExternal?.externalUrl && (
+                  <a
+                    href={selectedExternal.externalUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-[10px] text-primary hover:underline uppercase tracking-widest font-bold"
+                  >
+                    Apri fonte <ExternalLink className="w-2.5 h-2.5" />
+                  </a>
+                )}
+
+                <div className="border-t border-surface-container-high pt-5 space-y-3">
+                  <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-on-surface-variant/70">
+                    <ShoppingBag className="w-3.5 h-3.5" />
+                    Dove acquistarlo
+                  </div>
                   <p className="font-sans text-xs text-on-surface-variant/80 leading-relaxed">
-                    Dove acquistarlo (cataloghi commerciali — si apre il negozio, non Rù)
-                    {selectedBookDetail.isbn ? ` · ISBN ${selectedBookDetail.isbn}` : ''}:
+                    Cataloghi cartacei/online (Mondadori, IBS, Feltrinelli, Amazon). Non è un acquisto dentro Rù.
+                    {shownIsbn ? ` ISBN: ${shownIsbn}.` : ''}
                   </p>
                   <div className="flex flex-wrap gap-2">
-                    {getBuyLinks({
-                      title: selectedBookDetail.title,
-                      author: selectedBookDetail.author,
-                      isbn: selectedBookDetail.isbn,
-                    }).map((link) => (
+                    {buyLinks.map((link) => (
                       <a
                         key={link.id}
                         href={link.url}
                         target="_blank"
                         rel="noopener noreferrer"
                         title={link.hint}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-surface-container-high bg-white px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-on-surface-variant hover:border-primary hover:text-primary transition"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-surface-container-high bg-white px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-on-surface-variant hover:border-primary hover:text-primary transition cursor-pointer"
                       >
                         {link.label}
                         <ExternalLink className="w-2.5 h-2.5" />
@@ -658,14 +1012,34 @@ export default function SearchPage({ books }: SearchPageProps) {
                     ))}
                   </div>
                 </div>
-                <div className="border-t pt-5 flex justify-between items-center">
-                  {selectedBookDetail.source === 'Local' || isBookInLibrary(selectedBookDetail.title, selectedBookDetail.author) ? (
-                    <div className="flex items-center gap-2 text-green-600 font-sans font-bold text-[10px] uppercase tracking-widest">
-                      <CheckSquare className="w-4 h-4" /> Già nel tuo Santuario
+
+                <div className="border-t border-surface-container-high pt-5 flex flex-wrap gap-3 justify-between items-center">
+                  {alreadySaved ? (
+                    <div className="flex items-center gap-2 text-green-700 font-sans font-bold text-[10px] uppercase tracking-widest">
+                      <CheckSquare className="w-4 h-4" /> Già nella tua Libreria
                     </div>
                   ) : (
-                    <button disabled={importMutation.isPending} onClick={() => handleAddToLibrary(selectedBookDetail)} className="px-4 py-2 bg-primary text-white rounded-xl text-xs font-bold uppercase flex items-center gap-2 disabled:opacity-50">
-                      {importMutation.isPending ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />} {selectedBookDetail.downloadSource ? 'Scarica testo e importa' : 'Salva solo scheda'}
+                    <button
+                      type="button"
+                      disabled={isResolving || isSaving}
+                      onClick={handleImportFromDetail}
+                      className="px-4 py-2 bg-primary text-white rounded-xl text-xs font-bold uppercase flex items-center gap-2 disabled:opacity-50 cursor-pointer"
+                    >
+                      {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
+                      {activeMatch?.downloadSource || selectedExternal?.downloadSource
+                        ? 'Scarica testo e importa'
+                        : activeMatch || detailTarget.kind === 'external'
+                          ? 'Salva in Da Leggere'
+                          : 'Salva scheda in Da Leggere'}
+                    </button>
+                  )}
+                  {onNavigateToLibrary && (
+                    <button
+                      type="button"
+                      onClick={onNavigateToLibrary}
+                      className="text-[10px] font-bold uppercase tracking-widest text-on-surface-variant hover:text-primary cursor-pointer"
+                    >
+                      Vai alla Libreria
                     </button>
                   )}
                 </div>

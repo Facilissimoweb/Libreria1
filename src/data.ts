@@ -187,6 +187,33 @@ export const CURATED_HOME_BOOKS: Book[] = [
   },
 ];
 
+/** Mood → curated book ids for Search “Sintonizza la Lettura”. */
+export const MOOD_READING_MAP: Record<
+  string,
+  { label: string; hint: string; bookIds: string[] }
+> = {
+  'v-silence': {
+    label: 'Silenzio Rigenerante',
+    hint: 'Letture quiete, fatte di cura e piccoli gesti.',
+    bookIds: ['dc-1', 'dc-6'],
+  },
+  'v-nostalgia': {
+    label: 'Dolce Nostalgia',
+    hint: 'Memoria, legami e ciò che resta quando il tempo passa.',
+    bookIds: ['dc-3', 'dc-4'],
+  },
+  'v-wisdom': {
+    label: 'Fame di Saggezza',
+    hint: 'Osservazione, solitudine e domande che restano aperte.',
+    bookIds: ['dc-5', 'dc-1'],
+  },
+  'v-creative': {
+    label: 'Inquietudine Creativa',
+    hint: 'Energia grezza, corpo e città che spingono oltre lo schema.',
+    bookIds: ['dc-2', 'dc-4'],
+  },
+};
+
 export const INITIAL_NOTES: PersonalNote[] = [
   {
     id: 'n-1',
