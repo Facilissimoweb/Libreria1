@@ -158,8 +158,7 @@ export const BookSearchService = {
         };
       });
     } catch (error) {
-      console.error("Project Gutenberg search error:", error);
-      return [];
+      throw error;
     }
   },
 
@@ -200,8 +199,7 @@ export const BookSearchService = {
         .filter((book: ExternalBook | null): book is ExternalBook => book !== null)
         .slice(0, 8);
     } catch (error) {
-      console.error('Wikisource search error:', error);
-      return [];
+      throw error;
     }
   },
 

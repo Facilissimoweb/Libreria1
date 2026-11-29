@@ -95,9 +95,6 @@ export default function Footer({ onNavigate }: FooterProps) {
         </div>
       </div>
 
-      {/* Grain Overlay opzionale per texture premium */}
-      <div className="absolute inset-0 opacity-[0.03] pointer-events-none bg-[url('https://grainy-gradients.vercel.app/noise.svg')] mix-blend-overlay" />
-
       {/* Privacy Policy Modal */}
       <AnimatePresence>
         {isPrivacyOpen && (

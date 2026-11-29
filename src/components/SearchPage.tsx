@@ -67,12 +67,23 @@ export default function SearchPage({ books }: SearchPageProps) {
         try {
           let results: ExternalBook[];
           if (searchMode === 'downloadable') {
-            const [wikisource, gutenberg, liberLiber] = await Promise.all([
+            const sourceNames = ['Wikisource', 'Project Gutenberg', 'Liber Liber'] as const;
+            const sources = await Promise.allSettled([
               BookSearchService.searchWikisource(searchQuery),
               BookSearchService.searchGutenberg(searchQuery),
               BookSearchService.searchLiberLiber(searchQuery)
             ]);
-            results = [...wikisource, ...gutenberg, ...liberLiber].filter(book => book.downloadSource);
+            const unavailableSources: string[] = [];
+            const sourceResults = sources.map((source, index) => {
+              if (source.status === 'fulfilled') return source.value;
+              unavailableSources.push(sourceNames[index]);
+              return [];
+            });
+
+            results = sourceResults.flat().filter(book => book.downloadSource);
+            setExternalSearchError(unavailableSources.length > 0
+              ? `Ricerca parziale: ${unavailableSources.join(', ')} non ${unavailableSources.length === 1 ? 'è disponibile' : 'sono disponibili'}. Mostro comunque i risultati delle altre fonti.`
+              : null);
           } else {
             results = await BookSearchService.unifiedSearch(searchQuery);
           }
@@ -473,7 +484,14 @@ export default function SearchPage({ books }: SearchPageProps) {
           ) : (
             <div className="bg-white rounded-2xl py-12 px-6 border border-surface-container-high/45 text-center space-y-3">
               <HelpCircle className="w-10 h-10 text-on-surface-variant/40 mx-auto" />
-              <p className="font-serif text-lg text-on-surface">Nessun libro trovato</p>
+              <p className="font-serif text-lg text-on-surface">
+                {externalSearchError ? 'Nessun risultato disponibile dalle fonti raggiungibili' : 'Nessun libro trovato'}
+              </p>
+              {externalSearchError && (
+                <p className="text-sm text-on-surface-variant">
+                  Prova “Tutti i cataloghi” oppure ripeti la ricerca tra poco.
+                </p>
+              )}
             </div>
           )}
         </div>
