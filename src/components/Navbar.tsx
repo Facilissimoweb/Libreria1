@@ -8,47 +8,42 @@ import {
   Menu,
   X,
   User,
-  Info
+  Info,
+  MessageCircle
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { motion, AnimatePresence } from 'motion/react';
 
 const INFO_SECTIONS = [
   {
-    id: 'home',
-    title: "HOME",
-    icon: <Home className="w-6 h-6" />,
-    text: "La tua dashboard personale. Qui trovi un riepilogo delle tue attività, i libri che stai leggendo e gli appunti recenti."
+    id: 'account',
+    title: "1. ACCEDI",
+    icon: <User className="w-6 h-6" />,
+    text: "Registrati o accedi dall’Area personale. L’account serve per salvare libri, progressi e appunti; nel profilo trovi anche le tue statistiche."
   },
   {
     id: 'search',
-    title: "RICERCA",
+    title: "2. CERCA E AGGIUNGI",
     icon: <Search className="w-6 h-6" />,
-    text: "Esplora i cataloghi di Wikisource, Project Gutenberg, Open Library e Google Books. Quando è disponibile e consentito, puoi scaricare il testo integrale nella tua libreria."
+    text: "In Ricerca, scegli “Testi gratuiti integrali” per trovare opere scaricabili. Apri una scheda e premi “Scarica testo e importa” per aggiungere il file alla tua libreria. “Salva solo scheda” salva titolo e link, non il testo. “Tutti i cataloghi” include anche anteprime e schede che potrebbero non essere gratuite. Puoi anche caricare un tuo PDF o TXT con “Aggiungi manualmente”."
   },
   {
     id: 'library',
-    title: "LIBRERIA",
+    title: "3. ORGANIZZA",
     icon: <Library className="w-6 h-6" />,
-    text: "Il tuo archivio personale. Gestisci la collezione, organizza le letture e carica file PDF o TXT."
+    text: "In Libreria trovi i libri salvati. Puoi aprirli e organizzarli come Preferiti, Da leggere o Letti."
   },
   {
     id: 'reader',
-    title: "LEGGI",
+    title: "4. LEGGI",
     icon: <BookOpen className="w-6 h-6" />,
-    text: "L'ambiente di lettura immersivo. Leggi i PDF e i testi TXT importati, con strumenti per prendere appunti e segnalibri."
+    text: "Apri un libro dalla Libreria per leggere il PDF o il TXT importato. Nel lettore puoi navigare il testo, aggiungere segnalibri e scrivere note; la posizione di lettura viene salvata."
   },
   {
     id: 'diary',
-    title: "NOTE",
+    title: "5. RITROVA NOTE E CHIEDI A RÙ",
     icon: <NotebookPen className="w-6 h-6" />,
-    text: "Il tuo diario letterario. Raccoglie tutti i tuoi pensieri, citazioni e riflessioni sparse tra i vari libri della tua collezione."
-  },
-  {
-    id: 'profile',
-    title: "AREA PERSONALE",
-    icon: <User className="w-6 h-6" />,
-    text: "Gestisci il tuo profilo e le impostazioni. Qui puoi vedere le tue statistiche di lettura e personalizzare la tua esperienza su Rù."
+    text: "La sezione Note raccoglie i tuoi appunti. Il pulsante della chat Rù, in basso, permette di chiedere consigli o approfondimenti: le funzioni AI sono disponibili quando il servizio è configurato. Non servono per cercare, importare o leggere i libri."
   }
 ];
 
@@ -143,6 +138,7 @@ export default function Navbar({ currentPage, setCurrentPage }: NavbarProps) {
               onClick={() => setIsInfoOpen(true)}
               className="p-2 text-[#8FA883] hover:bg-[#8FA883]/10 rounded-lg transition-colors cursor-pointer"
               title="Guida all'uso"
+              aria-label="Apri la guida all'uso"
             >
               <Info className="w-5 h-5" />
             </button>
@@ -153,6 +149,7 @@ export default function Navbar({ currentPage, setCurrentPage }: NavbarProps) {
             <button
               onClick={() => setIsInfoOpen(true)}
               className="p-2 text-[#8FA883] cursor-pointer"
+              aria-label="Apri la guida all'uso"
             >
               <Info className="w-6 h-6" />
             </button>
@@ -258,7 +255,7 @@ export default function Navbar({ currentPage, setCurrentPage }: NavbarProps) {
                     Guida all'uso di Rù
                   </h2>
                   <p className="text-[10px] uppercase tracking-widest opacity-70 mt-1">
-                    Supporto Tecnico
+                    Guida rapida: cosa puoi fare e come iniziare
                   </p>
                 </div>
               </div>
@@ -266,6 +263,7 @@ export default function Navbar({ currentPage, setCurrentPage }: NavbarProps) {
                 <button
                   onClick={() => setIsInfoOpen(false)}
                   className="p-2 hover:bg-white/10 rounded-full transition-colors cursor-pointer"
+                  aria-label="Chiudi la guida"
                 >
                   <X className="w-6 h-6" />
                 </button>
@@ -274,22 +272,36 @@ export default function Navbar({ currentPage, setCurrentPage }: NavbarProps) {
 
             {/* Contenuto della Guida */}
             <div className="flex-1 overflow-y-auto bg-white min-h-0">
-              <div className="max-w-3xl mx-auto p-8 md:p-16 space-y-16 pb-32">
+              <div className="max-w-3xl mx-auto p-5 md:p-10 space-y-8 pb-24">
+                <section className="rounded-2xl border border-[#8FA883]/25 bg-[#8FA883]/10 p-5 md:p-6">
+                  <div className="flex items-start gap-3">
+                    <MessageCircle className="mt-1 h-5 w-5 shrink-0 text-[#5B6854]" />
+                    <div className="space-y-2">
+                      <h3 className="font-sans font-bold text-lg text-[#5B6854]">La tua biblioteca digitale personale</h3>
+                      <p className="text-sm md:text-base leading-relaxed text-stone-700">
+                        Rù ti aiuta a trovare libri, aggiungere testi gratuiti o file personali, leggerli e conservare progressi, segnalibri e appunti.
+                      </p>
+                      <p className="text-sm leading-relaxed text-stone-700">
+                        Home riepiloga le tue attività; usa il menu per passare alle altre sezioni. <strong>Il percorso più semplice:</strong> accedi → cerca un testo gratuito → importalo → aprilo dalla Libreria.
+                      </p>
+                    </div>
+                  </div>
+                </section>
                 {INFO_SECTIONS.map((section, idx) => (
                   <motion.section
-                    key={idx}
+                    key={section.id}
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
                     transition={{ delay: idx * 0.05 }}
-                    className="relative pl-16"
+                    className="relative pl-14"
                   >
-                    <div className="absolute left-0 top-0 p-3.5 bg-stone-50 border border-stone-200 rounded-2xl shadow-sm text-[#5B6854]">
+                    <div className="absolute left-0 top-0 p-3 bg-stone-50 border border-stone-200 rounded-xl shadow-sm text-[#5B6854]">
                       {section.icon}
                     </div>
-                    <h3 className="font-sans font-black text-2xl mb-4 text-[#5B6854] tracking-tight uppercase">
+                    <h3 className="font-sans font-black text-lg md:text-xl mb-2 text-[#5B6854] tracking-tight">
                       {section.title}
                     </h3>
-                    <p className="text-stone-600 leading-relaxed text-lg font-medium">
+                    <p className="text-stone-600 leading-relaxed text-sm md:text-base font-medium">
                       {section.text}
                     </p>
                   </motion.section>
