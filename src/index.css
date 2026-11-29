@@ -39,10 +39,6 @@
   }
 }
 
-html {
-  height: 100%;
-}
-
 body {
   background-color: #fbf9f6; /* Tertiary Cream background */
   color: #1b1c1a;
@@ -50,17 +46,12 @@ body {
   scroll-behavior: smooth;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  /* Block only sideways browser gestures; keep vertical pull-to-refresh on phones */
-  overscroll-behavior-x: none;
   min-height: 100%;
-  touch-action: pan-y;
 }
 
 #root,
 .app-shell {
   min-height: 100%;
-  overscroll-behavior-x: none;
-  touch-action: pan-y;
 }
 
 .layout-wrapper {
