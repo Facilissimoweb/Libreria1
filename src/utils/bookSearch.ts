@@ -2,12 +2,14 @@ import { Book } from '../types';
 import { ApiKeyManager } from './apiKeys';
 
 export interface ExternalBook extends Book {
-  source: 'OpenLibrary' | 'ProjectGutenberg' | 'GoogleBooks' | 'Local' | 'InternetArchive' | 'Wikisource';
+  source: 'OpenLibrary' | 'ProjectGutenberg' | 'GoogleBooks' | 'Local' | 'InternetArchive' | 'Wikisource' | 'LiberLiber';
   externalUrl?: string;
   downloadSource?: {
-    provider: 'ProjectGutenberg' | 'Wikisource';
+    provider: 'ProjectGutenberg' | 'Wikisource' | 'LiberLiber';
     url?: string;
     pageTitle?: string;
+    license?: string;
+    licenseUrl?: string;
   };
 }
 
@@ -203,6 +205,47 @@ export const BookSearchService = {
     }
   },
 
+  searchLiberLiber: async (query: string): Promise<ExternalBook[]> => {
+    if (!query || query.length < 3) return [];
+
+    const response = await fetch(`/api/liberliber?search=${encodeURIComponent(query)}`);
+    const data = await response.json() as {
+      error?: string;
+      results?: Array<{
+        id: number;
+        title: string;
+        author: string;
+        url: string;
+        description: string;
+        license: string;
+        licenseUrl: string;
+      }>;
+    };
+    if (!response.ok) {
+      throw new Error(data.error || `Ricerca Liber Liber non riuscita (HTTP ${response.status}).`);
+    }
+
+    if (!Array.isArray(data.results)) {
+      throw new Error('Liber Liber ha restituito risultati di ricerca non validi.');
+    }
+
+    return data.results.map(book => ({
+      id: `ll-${book.id}`,
+      title: book.title,
+      author: book.author,
+      coverUrl: FALLBACK_COVER,
+      category: 'Classici',
+      description: book.description,
+      source: 'LiberLiber' as const,
+      externalUrl: book.url,
+      downloadSource: {
+        provider: 'LiberLiber' as const,
+        license: book.license,
+        licenseUrl: book.licenseUrl
+      }
+    }));
+  },
+
   downloadText: async (book: ExternalBook): Promise<string> => {
     if (!book.downloadSource) {
       throw new Error('Per questa scheda non è disponibile un testo integrale scaricabile.');
@@ -222,6 +265,10 @@ export const BookSearchService = {
       if (!text) throw new Error('Il file scaricato da Project Gutenberg è vuoto.');
       assertTextSize(text);
       return text;
+    }
+
+    if (book.downloadSource.provider !== 'Wikisource') {
+      throw new Error('Questa fonte fornisce un file PDF e non un testo semplice.');
     }
 
     const pageTitle = book.downloadSource.pageTitle!;
@@ -263,6 +310,36 @@ export const BookSearchService = {
     }
 
     return chapters.join('\n\n').trim();
+  },
+
+  downloadFile: async (book: ExternalBook): Promise<File> => {
+    if (!book.downloadSource) {
+      throw new Error('Per questa scheda non è disponibile un testo integrale scaricabile.');
+    }
+
+    const safeTitle = book.title.replace(/[<>:"/\\|?*\x00-\x1F]/g, '-').slice(0, 100) || 'libro';
+    if (book.downloadSource.provider === 'LiberLiber') {
+      const bookId = book.id.match(/^ll-(\d+)$/)?.[1];
+      if (!bookId) throw new Error('Identificativo Liber Liber non valido.');
+
+      const response = await fetch(`/api/liberliber?bookId=${bookId}`);
+      if (!response.ok) {
+        const errorData = await response.json() as { error?: string };
+        throw new Error(errorData.error || `Download da Liber Liber non riuscito (HTTP ${response.status}).`);
+      }
+
+      const file = await response.blob();
+      if (file.type !== 'application/pdf' || file.size === 0) {
+        throw new Error('Liber Liber non ha restituito un PDF valido.');
+      }
+      if (file.size > MAX_IMPORTED_TEXT_BYTES) {
+        throw new Error('Il PDF supera il limite di importazione di 20 MB.');
+      }
+      return new File([file], `${safeTitle}.pdf`, { type: 'application/pdf' });
+    }
+
+    const text = await BookSearchService.downloadText(book);
+    return new File([text], `${safeTitle}.txt`, { type: 'text/plain;charset=utf-8' });
   },
 
   /**
@@ -310,6 +387,7 @@ export const BookSearchService = {
 
     const searchPromises = [
       BookSearchService.searchWikisource(query).catch(e => { console.error("Wikisource Error", e); return []; }),
+      BookSearchService.searchLiberLiber(query).catch(e => { console.error("Liber Liber Error", e); return []; }),
       BookSearchService.searchInternetArchive(query).catch(e => { console.error("IA Error", e); return []; }),
       BookSearchService.searchGutenberg(query).catch(e => { console.error("PG Error", e); return []; }),
       BookSearchService.searchGoogleBooks(query).catch(e => { console.error("GB Error", e); return []; }),
@@ -317,9 +395,9 @@ export const BookSearchService = {
     ];
 
     const resultsArray = await Promise.all(searchPromises);
-    const [wikiResults, iaResults, pgResults, gbResults, olResults] = resultsArray;
+    const [wikiResults, liberLiberResults, iaResults, pgResults, gbResults, olResults] = resultsArray;
 
-    const primaryResults = [...wikiResults, ...iaResults, ...pgResults, ...gbResults];
+    const primaryResults = [...wikiResults, ...liberLiberResults, ...iaResults, ...pgResults, ...gbResults];
 
     // Filter duplicates
     const seen = new Set();

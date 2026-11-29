@@ -22,7 +22,7 @@ export default function SearchPage({ books }: SearchPageProps) {
   const [selectedCategory, setSelectedCategory] = useState<'Tutti' | 'Classici' | 'Poesia' | 'Romanzi' | 'Filosofia'>('Tutti');
   const [selectedBookDetail, setSelectedBookDetail] = useState<ExternalBook | null>(null);
   const [isAddingManual, setIsAddingManual] = useState(false);
-  const [searchMode, setSearchMode] = useState<'all' | 'downloadable'>('all');
+  const [searchMode, setSearchMode] = useState<'all' | 'downloadable'>('downloadable');
 
   // Manual form state
   const [manualTitle, setManualTitle] = useState('');
@@ -35,6 +35,7 @@ export default function SearchPage({ books }: SearchPageProps) {
   // External Search State
   const [externalResults, setExternalResults] = useState<ExternalBook[]>([]);
   const [isSearchingExternal, setIsSearchingExternal] = useState(false);
+  const [externalSearchError, setExternalSearchError] = useState<string | null>(null);
   const [poeticIntro, setPoeticIntro] = useState<string | null>(null);
   const [isGeneratingIntro, setIsGeneratingIntro] = useState(false);
 
@@ -62,14 +63,16 @@ export default function SearchPage({ books }: SearchPageProps) {
     const timer = setTimeout(async () => {
       if (searchQuery.length >= 3) {
         setIsSearchingExternal(true);
+        setExternalSearchError(null);
         try {
           let results: ExternalBook[];
           if (searchMode === 'downloadable') {
-            const [wikisource, gutenberg] = await Promise.all([
+            const [wikisource, gutenberg, liberLiber] = await Promise.all([
               BookSearchService.searchWikisource(searchQuery),
-              BookSearchService.searchGutenberg(searchQuery)
+              BookSearchService.searchGutenberg(searchQuery),
+              BookSearchService.searchLiberLiber(searchQuery)
             ]);
-            results = [...wikisource, ...gutenberg].filter(book => book.downloadSource);
+            results = [...wikisource, ...gutenberg, ...liberLiber].filter(book => book.downloadSource);
           } else {
             results = await BookSearchService.unifiedSearch(searchQuery);
           }
@@ -77,11 +80,14 @@ export default function SearchPage({ books }: SearchPageProps) {
           setExternalResults(results);
         } catch (error) {
           console.error("Search error:", error);
+          setExternalResults([]);
+          setExternalSearchError(error instanceof Error ? error.message : 'Ricerca non disponibile al momento.');
         } finally {
           setIsSearchingExternal(false);
         }
       } else {
         setExternalResults([]);
+        setExternalSearchError(null);
       }
     }, 800);
 
@@ -117,9 +123,7 @@ export default function SearchPage({ books }: SearchPageProps) {
       let filePath: string | undefined;
       try {
         if (externalBook.downloadSource) {
-          const text = await BookSearchService.downloadText(externalBook);
-          const safeTitle = externalBook.title.replace(/[<>:"/\\|?*\x00-\x1F]/g, '-').slice(0, 100);
-          const file = new File([text], `${safeTitle || 'libro'}.txt`, { type: 'text/plain;charset=utf-8' });
+          const file = await BookSearchService.downloadFile(externalBook);
           const upload = await BookService.uploadLibraryFile(user.id, file);
           filePath = upload.filePath;
         }
@@ -361,15 +365,18 @@ export default function SearchPage({ books }: SearchPageProps) {
                   onClick={() => setSearchMode('all')}
                   className={`px-3 py-2 rounded-lg font-sans text-[10px] font-bold uppercase transition-all ${searchMode === 'all' ? 'bg-primary text-white' : 'bg-surface border text-on-surface-variant'}`}
                 >
-                  Tutti i Cataloghi
+                  Tutti i cataloghi
                 </button>
                 <button
                   onClick={() => setSearchMode('downloadable')}
                   className={`px-3 py-2 rounded-lg font-sans text-[10px] font-bold uppercase transition-all ${searchMode === 'downloadable' ? 'bg-primary text-white' : 'bg-surface border text-on-surface-variant'}`}
                 >
-                  Solo testi integrali
+                  Testi gratuiti integrali
                 </button>
               </div>
+              <p className="text-[10px] leading-relaxed text-on-surface-variant">
+                La ricerca mostra prima opere con file importabile e licenza verificata. “Tutti i cataloghi” include anche schede e anteprime, non sempre gratuite.
+              </p>
             </div>
 
             <div className="space-y-3">
@@ -408,6 +415,12 @@ export default function SearchPage({ books }: SearchPageProps) {
             <div className="flex items-center gap-2 text-xs font-sans text-primary mb-4 animate-pulse">
                <Loader2 className="w-3.5 h-3.5 animate-spin" /> Consultazione cataloghi in corso...
             </div>
+          )}
+
+          {externalSearchError && (
+            <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">
+              {externalSearchError}
+            </p>
           )}
 
           {allResults.length > 0 ? (
@@ -596,6 +609,9 @@ export default function SearchPage({ books }: SearchPageProps) {
                 {selectedBookDetail.downloadSource && (
                   <p className="text-xs text-on-surface-variant">
                     È disponibile il testo integrale da {selectedBookDetail.downloadSource.provider}. Verrà copiato nel tuo spazio privato Supabase; la fonte originale e le informazioni sui diritti restano consultabili dal link sopra.
+                    {selectedBookDetail.downloadSource.license && (
+                      <> Licenza: <a href={selectedBookDetail.downloadSource.licenseUrl} target="_blank" rel="noopener noreferrer" className="underline">{selectedBookDetail.downloadSource.license}</a>.</>
+                    )}
                   </p>
                 )}
                 <div className="border-t pt-5 flex justify-between items-center">

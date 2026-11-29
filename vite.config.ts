@@ -4,6 +4,7 @@ import path from 'path';
 import {defineConfig, loadEnv} from 'vite';
 import chatHandler from './api/chat';
 import gutenbergHandler from './api/gutenberg';
+import liberliberHandler from './api/liberliber';
 
 export default defineConfig(({mode}) => {
   const env = loadEnv(mode, process.cwd(), '');
@@ -26,6 +27,14 @@ export default defineConfig(({mode}) => {
         configureServer(server) {
           server.middlewares.use('/api/gutenberg', (request, response, next) => {
             gutenbergHandler(request, response).catch(next);
+          });
+        },
+      },
+      {
+        name: 'liberliber-api-dev',
+        configureServer(server) {
+          server.middlewares.use('/api/liberliber', (request, response, next) => {
+            liberliberHandler(request, response).catch(next);
           });
         },
       },
