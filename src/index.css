@@ -70,6 +70,53 @@ body {
   padding-top: var(--header-height);
 }
 
+/* Home as a personal gift: soft paper field + cover wash */
+.home-gift-hero {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.home-gift-hero__wash {
+  position: absolute;
+  inset: -12% -8% auto;
+  height: min(72vh, 640px);
+  background-size: cover;
+  background-position: center 20%;
+  filter: blur(28px) saturate(0.85);
+  opacity: 0.28;
+  transform: scale(1.12);
+  z-index: -2;
+}
+
+.home-gift-hero__veil {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(180deg, rgba(251, 249, 246, 0.55) 0%, rgba(251, 249, 246, 0.92) 58%, #fbf9f6 100%),
+    radial-gradient(ellipse 70% 55% at 70% 20%, rgba(124, 84, 84, 0.08), transparent 60%);
+}
+
+.home-letter {
+  font-family: var(--font-serif);
+  font-style: italic;
+  line-height: 1.7;
+}
+
+.home-book-card {
+  transition:
+    transform var(--motion-duration) var(--motion-ease),
+    box-shadow var(--motion-duration) var(--motion-ease);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .home-book-card:hover {
+    transform: translateY(-6px);
+    box-shadow: 0 18px 36px rgba(83, 98, 79, 0.14);
+  }
+}
+
 .notebook-line {
   background-image: linear-gradient(#e4e2df 1px, transparent 1px);
   background-size: 100% 2.3rem;
