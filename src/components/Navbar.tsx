@@ -94,6 +94,20 @@ export default function Navbar({ currentPage, setCurrentPage }: NavbarProps) {
 
           {/* Desktop Navigation */}
           <div className="hidden md:flex items-center gap-2 lg:gap-3">
+            <button
+              type="button"
+              onClick={() => handleNavClick('search')}
+              className={`p-2.5 rounded-full transition-colors cursor-pointer ${
+                currentPage === 'search'
+                  ? 'bg-[#5B6854] text-white'
+                  : 'text-[#5B6854] hover:bg-[#5B6854]/10'
+              }`}
+              title="Ricerca"
+              aria-label="Vai alla ricerca"
+            >
+              <Search className="w-5 h-5" />
+            </button>
+
             {navLinks.map((link) => {
               const Icon = link.icon;
               const isActive = currentPage === link.id;
@@ -150,8 +164,18 @@ export default function Navbar({ currentPage, setCurrentPage }: NavbarProps) {
             </button>
           </div>
 
-          {/* Mobile Menu Button */}
-          <div className="flex md:hidden items-center gap-2">
+          {/* Mobile actions: search lens + info + menu */}
+          <div className="flex md:hidden items-center gap-1">
+            <button
+              type="button"
+              onClick={() => handleNavClick('search')}
+              className={`p-2 rounded-full cursor-pointer ${
+                currentPage === 'search' ? 'bg-[#5B6854] text-white' : 'text-[#5B6854] hover:bg-[#5B6854]/10'
+              }`}
+              aria-label="Vai alla ricerca"
+            >
+              <Search className="w-6 h-6" />
+            </button>
             <button
               onClick={() => setIsInfoOpen(true)}
               className="p-2 text-[#8FA883] cursor-pointer"
@@ -162,6 +186,7 @@ export default function Navbar({ currentPage, setCurrentPage }: NavbarProps) {
             <button
               onClick={() => setIsMenuOpen(true)}
               className="p-2 text-stone-600 hover:bg-stone-100 rounded-lg cursor-pointer"
+              aria-label="Apri il menu"
             >
               <Menu className="w-6 h-6" />
             </button>
