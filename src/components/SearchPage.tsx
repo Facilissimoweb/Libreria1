@@ -5,7 +5,7 @@ import {
   Globe, Plus, Loader2, ExternalLink, ShoppingBag, ArrowRight,
 } from 'lucide-react';
 import { Book } from '../types';
-import { CURATED_HOME_BOOKS, MOOD_READING_MAP } from '../data';
+import { MOOD_READING_MAP } from '../data';
 import { BookSearchService, ExternalBook } from '../utils/bookSearch';
 import { BookService } from '../utils/database';
 import { useAuth } from '../context/AuthContext';
@@ -29,7 +29,7 @@ const VIBE_ICONS = {
   'v-creative': Coffee,
 } as const;
 
-export default function SearchPage({ onNavigateToLibrary }: SearchPageProps) {
+export default function SearchPage({ books, onNavigateToLibrary }: SearchPageProps) {
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState('');
@@ -55,15 +55,15 @@ export default function SearchPage({ onNavigateToLibrary }: SearchPageProps) {
   const [moodBooks, setMoodBooks] = useState<Book[]>([]);
   const [customVibeInput, setCustomVibeInput] = useState('');
 
-  // Suggestion resolve (same path as Home)
+  // Same resolve metrics as Home curated texts
   const [matches, setMatches] = useState<ExternalBook[]>([]);
   const [activeMatch, setActiveMatch] = useState<ExternalBook | null>(null);
   const [commerceIsbn, setCommerceIsbn] = useState<string | undefined>(undefined);
   const [isResolving, setIsResolving] = useState(false);
   const [resolveError, setResolveError] = useState<string | null>(null);
 
-  const curatedShowcase = useMemo(() => {
-    return CURATED_HOME_BOOKS.filter((book) => {
+  const galleryBooks = useMemo(() => {
+    return books.filter((book) => {
       const matchCategory = selectedCategory === 'Tutti' || book.category === selectedCategory;
       if (!matchCategory) return false;
       if (!searchQuery.trim()) return true;
@@ -74,7 +74,7 @@ export default function SearchPage({ onNavigateToLibrary }: SearchPageProps) {
         book.description.toLowerCase().includes(q)
       );
     });
-  }, [selectedCategory, searchQuery]);
+  }, [books, selectedCategory, searchQuery]);
 
   useEffect(() => {
     const timer = setTimeout(async () => {
@@ -125,7 +125,10 @@ export default function SearchPage({ onNavigateToLibrary }: SearchPageProps) {
   }, [searchQuery, searchMode]);
 
   const isSearching = searchQuery.length >= 3;
-  const displayResults = isSearching ? externalResults : curatedShowcase;
+  const displayResults = useMemo(
+    () => (isSearching ? [...externalResults, ...galleryBooks] : galleryBooks),
+    [isSearching, externalResults, galleryBooks]
+  );
 
   const { data: readings = [] } = useQuery({
     queryKey: ['readings', user?.id],
@@ -371,7 +374,7 @@ export default function SearchPage({ onNavigateToLibrary }: SearchPageProps) {
     }
     setMoodBooks(
       mood.bookIds
-        .map((id) => CURATED_HOME_BOOKS.find((book) => book.id === id))
+        .map((id) => books.find((book) => book.id === id))
         .filter((book): book is Book => Boolean(book))
     );
   };
@@ -381,19 +384,20 @@ export default function SearchPage({ onNavigateToLibrary }: SearchPageProps) {
     const q = customVibeInput.trim().toLowerCase();
     if (!q) return;
     setSelectedVibe('custom');
-    const scored = CURATED_HOME_BOOKS.map((book) => {
-      const hay = `${book.title} ${book.author} ${book.description}`.toLowerCase();
-      let score = 0;
-      for (const token of q.split(/\s+/).filter(Boolean)) {
-        if (hay.includes(token)) score += 1;
-      }
-      return { book, score };
-    })
+    const scored = books
+      .map((book) => {
+        const hay = `${book.title} ${book.author} ${book.description}`.toLowerCase();
+        let score = 0;
+        for (const token of q.split(/\s+/).filter(Boolean)) {
+          if (hay.includes(token)) score += 1;
+        }
+        return { book, score };
+      })
       .filter((row) => row.score > 0)
       .sort((a, b) => b.score - a.score)
       .map((row) => row.book);
 
-    setMoodBooks(scored.length > 0 ? scored.slice(0, 3) : CURATED_HOME_BOOKS.slice(0, 2));
+    setMoodBooks(scored.length > 0 ? scored.slice(0, 3) : books.slice(0, 2));
   };
 
   const selectedSuggestion = detailTarget?.kind === 'suggestion' ? detailTarget.book : null;
@@ -431,7 +435,7 @@ export default function SearchPage({ onNavigateToLibrary }: SearchPageProps) {
       <div className="space-y-2 text-center md:text-left pt-6 md:pt-10">
         <h1 className="font-serif text-3xl md:text-4xl text-on-surface font-semibold">Esplora la Galleria</h1>
         <p className="font-sans text-sm text-on-surface-variant/70">
-          Cerca nei cataloghi, apri i suggerimenti come in Home, oppure scegli un umore e metti i libri in Da Leggere.
+          Cerca nei cataloghi, apri i testi della galleria (stesso collegamento a fonti e acquisto della Home), oppure organizza per umore in Da Leggere.
         </p>
       </div>
 
@@ -474,7 +478,7 @@ export default function SearchPage({ onNavigateToLibrary }: SearchPageProps) {
                 </button>
               </div>
               <p className="text-[10px] leading-relaxed text-on-surface-variant">
-                Scrivi almeno 3 lettere per cercare nei cataloghi. Senza ricerca vedi i suggerimenti della Home, già collegati a import e acquisto.
+                Scrivi almeno 3 lettere per cercare nei cataloghi. Senza ricerca vedi la galleria: ogni testo si apre con fonti, import e dove acquistarlo.
               </p>
             </div>
 
@@ -503,7 +507,7 @@ export default function SearchPage({ onNavigateToLibrary }: SearchPageProps) {
         <div className="lg:col-span-9 space-y-4">
           <div className="flex justify-between items-center px-2">
             <span className="font-sans font-semibold text-xs text-on-surface-variant/70 tracking-widest uppercase">
-              {isSearching ? `Risultati (${displayResults.length})` : `Suggeriti (${displayResults.length})`}
+              {isSearching ? `Risultati (${displayResults.length})` : `Galleria (${displayResults.length})`}
             </span>
             <button
               type="button"
@@ -529,17 +533,20 @@ export default function SearchPage({ onNavigateToLibrary }: SearchPageProps) {
           {displayResults.length > 0 ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
               {displayResults.map((book) => {
-                const isExternal = 'source' in book && typeof (book as ExternalBook).source === 'string';
-                const external = isExternal ? (book as ExternalBook) : null;
+                const external =
+                  'source' in book && typeof (book as ExternalBook).source === 'string'
+                    ? (book as ExternalBook)
+                    : null;
                 const title = book.title;
                 const author = book.author;
+                const statusLabel = !external ? (book as Book).status : null;
                 return (
                   <motion.button
                     layout
                     type="button"
-                    key={`${isExternal ? external?.source : 'curated'}-${book.id}`}
+                    key={`${external ? external.source : 'gallery'}-${book.id}`}
                     onClick={() => {
-                      if (external && external.source) {
+                      if (external) {
                         openExternal(external);
                       } else {
                         openSuggestion(book as Book);
@@ -561,9 +568,9 @@ export default function SearchPage({ onNavigateToLibrary }: SearchPageProps) {
                         <span className="px-2.5 py-0.5 bg-surface/90 text-primary font-sans font-semibold text-[9px] tracking-wider uppercase rounded-full shadow-sm">
                           {book.category}
                         </span>
-                        {!isSearching && (
-                          <span className="px-2 py-0.5 bg-primary text-white font-sans font-bold text-[8px] tracking-widest uppercase rounded-full shadow-sm flex items-center gap-1">
-                            <Sparkles className="w-2 h-2" /> Home
+                        {statusLabel && (
+                          <span className="px-2 py-0.5 bg-primary text-white font-sans font-bold text-[8px] tracking-widest uppercase rounded-full shadow-sm">
+                            {statusLabel}
                           </span>
                         )}
                         {external?.source && (
@@ -574,6 +581,11 @@ export default function SearchPage({ onNavigateToLibrary }: SearchPageProps) {
                         {external?.downloadSource && (
                           <span className="px-2 py-0.5 bg-emerald-700 text-white font-sans font-bold text-[8px] tracking-widest uppercase rounded-full shadow-sm">
                             TESTO INTEGRALE
+                          </span>
+                        )}
+                        {(book as Book).extraLabel && !external && (
+                          <span className="px-2 py-0.5 bg-secondary text-white font-sans font-bold text-[8px] tracking-widest uppercase rounded-full shadow-sm flex items-center gap-1">
+                            <Sparkles className="w-2 h-2" /> {(book as Book).extraLabel}
                           </span>
                         )}
                         {isBookInLibrary(title, author) && (
@@ -621,7 +633,7 @@ export default function SearchPage({ onNavigateToLibrary }: SearchPageProps) {
           </span>
           <h2 className="font-serif text-2xl md:text-3xl text-on-surface font-medium">Sintonizza la Lettura</h2>
           <p className="font-sans text-sm text-on-surface-variant/80 max-w-2xl">
-            Scegli uno stato d’animo: ti mostriamo libri reali della selezione. Aprili per importarli o comprarli, e finiscono in{' '}
+            Scegli uno stato d’animo: filtriamo i testi della galleria. Aprili con lo stesso collegamento della Home (fonti, import, acquisto) e salvali in{' '}
             <strong className="font-semibold text-on-surface">Da Leggere</strong> nella Libreria.
           </p>
         </div>
