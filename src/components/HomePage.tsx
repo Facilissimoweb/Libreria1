@@ -249,229 +249,234 @@ export default function HomePage({ onNavigateToLibrary, onOpenChat }: HomePagePr
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 15 }}
+      initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0 }}
-      transition={{ duration: 0.6, ease: 'easeOut' }}
-      className="space-y-16 px-4 md:px-16"
+      transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+      className="space-y-20 md:space-y-28"
     >
-      {user && (
-        <section className="max-w-7xl mx-auto pt-8">
-          <div className="bg-primary/5 rounded-3xl p-6 md:p-10 border border-primary/10 flex flex-col md:flex-row items-center justify-between gap-8">
-            <div className="space-y-2 text-center md:text-left">
-              <h2 className="font-serif text-3xl text-on-surface">
-                Bentornata, <span className="text-primary font-semibold">{profile?.username || 'Lettore'}</span>
-              </h2>
-              <p className="font-sans text-sm text-on-surface-variant/70 italic">
-                Cosa sussurra la tua anima oggi tra queste pagine?
-              </p>
-            </div>
+      {/* Gift hero: for Vale, not a product brand */}
+      <section className="home-gift-hero px-4 md:px-16 pt-6 md:pt-10">
+        <div
+          className="home-gift-hero__wash"
+          style={{ backgroundImage: `url(${heroBook.coverUrl})` }}
+          aria-hidden="true"
+        />
+        <div className="home-gift-hero__veil" aria-hidden="true" />
 
-            <div className="flex-1 flex gap-4 overflow-x-auto pb-2 justify-center md:justify-end w-full">
-              {isLoadingReadings ? (
-                <div className="flex items-center gap-2 text-primary/50 py-4">
-                  <Loader2 className="w-5 h-5 animate-spin" />
-                  <span className="text-xs font-bold uppercase tracking-widest">Caricamento...</span>
-                </div>
-              ) : currentReadings.length > 0 ? (
-                currentReadings.map((r) => (
-                  <motion.div
-                    key={r.id}
-                    whileHover={{ y: -5 }}
-                    className="flex-shrink-0 w-24 cursor-pointer"
-                    onClick={onNavigateToLibrary}
-                  >
-                    <img
-                      src={r.book?.coverUrl}
-                      className="w-full aspect-[2/3] object-cover rounded-lg shadow-sm mb-2"
-                      alt={r.book?.title || 'Libro'}
-                    />
-                    <p className="text-[10px] font-bold text-center truncate px-1 uppercase tracking-tighter text-on-surface-variant">
-                      {r.book?.title}
-                    </p>
-                  </motion.div>
-                ))
-              ) : (
-                <div className="text-xs text-on-surface-variant/40 italic flex items-center gap-2 border border-dashed border-primary/20 px-6 py-4 rounded-2xl">
-                  Inizia la tua prossima avventura nella sezione ricerca.
-                </div>
-              )}
-              {readings.length > 0 && (
-                <button
-                  onClick={onNavigateToLibrary}
-                  className="flex-shrink-0 w-24 aspect-[2/3] bg-white rounded-lg border border-primary/20 flex flex-col items-center justify-center gap-2 text-primary hover:bg-primary hover:text-white transition-all cursor-pointer group"
-                >
-                  <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
-                  <span className="text-[9px] font-bold uppercase tracking-widest">Libreria</span>
-                </button>
-              )}
+        <div className="max-w-7xl mx-auto">
+          {user && (
+            <div className="mb-10 md:mb-14 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-6">
+              <div className="space-y-1">
+                <p className="font-serif text-2xl md:text-3xl text-on-surface">
+                  Bentornata, {profile?.username || 'Vale'}
+                </p>
+                <p className="font-sans text-sm text-on-surface-variant/75">
+                  Le tue letture ti aspettano, quando vuoi.
+                </p>
+              </div>
+              <div className="flex gap-3 overflow-x-auto pb-1">
+                {isLoadingReadings ? (
+                  <div className="flex items-center gap-2 text-primary/50 py-2">
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  </div>
+                ) : currentReadings.length > 0 ? (
+                  <>
+                    {currentReadings.map((r) => (
+                      <button
+                        key={r.id}
+                        type="button"
+                        onClick={onNavigateToLibrary}
+                        className="flex-shrink-0 w-16 cursor-pointer text-left"
+                      >
+                        <img
+                          src={r.book?.coverUrl}
+                          className="w-full aspect-[2/3] object-cover rounded-md shadow-sm mb-1"
+                          alt={r.book?.title || 'Libro'}
+                        />
+                      </button>
+                    ))}
+                    <button
+                      type="button"
+                      onClick={onNavigateToLibrary}
+                      className="flex-shrink-0 w-16 aspect-[2/3] rounded-md border border-primary/25 text-primary flex items-center justify-center cursor-pointer hover:bg-primary hover:text-white transition"
+                      aria-label="Apri la libreria"
+                    >
+                      <ArrowRight className="w-4 h-4" />
+                    </button>
+                  </>
+                ) : null}
+              </div>
             </div>
-          </div>
-        </section>
-      )}
+          )}
 
-      <section className="py-8 md:py-16 max-w-7xl mx-auto overflow-hidden">
-        <div className="flex flex-col lg:flex-row items-center gap-12 lg:gap-20">
-          <div className="w-full lg:w-1/2 flex justify-center relative">
-            <motion.div
-              initial={{ rotate: -5, scale: 0.95 }}
-              animate={{ rotate: -2, scale: 1 }}
-              transition={{ duration: 1.2, ease: 'easeOut' }}
-              whileHover={{ rotate: 0, scale: 1.03 }}
-              className="relative z-10 cursor-pointer"
+          <div className="flex flex-col lg:flex-row items-center gap-10 lg:gap-16 pb-10 md:pb-16">
+            <motion.button
+              type="button"
+              initial={{ opacity: 0, y: 18 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
+              whileHover={{ y: -4 }}
               onClick={() => openBookDetails(heroBook)}
+              className="relative w-full lg:w-[44%] flex justify-center cursor-pointer bg-transparent border-0 p-0"
             >
               <img
                 src={heroBook.coverUrl}
                 alt={heroBook.title}
-                className="w-full max-w-[340px] md:max-w-[380px] rounded-lg book-shadow object-cover transition-transform duration-500"
+                className="w-full max-w-[300px] md:max-w-[360px] rounded-sm book-shadow object-cover"
               />
-            </motion.div>
-            <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[110%] h-[110%] bg-primary-fixed/40 rounded-full blur-[90px] -z-10" />
-          </div>
+            </motion.button>
 
-          <div className="w-full lg:w-1/2 space-y-6">
-            <div className="space-y-2">
-              <span className="flex items-center gap-2 font-sans font-semibold text-xs tracking-widest text-primary-container uppercase">
-                <Sparkles className="w-3.5 h-3.5 text-primary-container" />
-                Un pensiero per te
-              </span>
-              <p className="font-sans text-sm font-semibold tracking-widest text-secondary uppercase">
-                Buon compleanno, Vale
-              </p>
-              <h1 className="font-serif text-4xl md:text-5xl text-on-surface leading-tight font-medium">
-                {heroBook.title}
-              </h1>
-              <p className="font-sans font-semibold text-sm text-secondary italic tracking-wider">
-                di {heroBook.author}
-              </p>
-            </div>
-
-            <p className="font-sans text-base md:text-lg text-on-surface-variant/80 leading-relaxed max-w-xl">
-              {heroBook.description}
-            </p>
-
-            <div className="pt-4 flex flex-wrap items-center gap-4">
-              <button
-                onClick={() => openBookDetails(heroBook)}
-                className="px-8 py-3.5 border border-secondary text-secondary rounded-full font-sans font-semibold text-sm tracking-wider uppercase hover:bg-secondary/5 transition-all duration-300 cursor-pointer"
-              >
-                Scopri e importa
-              </button>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="bg-surface-container-low/60 rounded-3xl py-12 md:py-20 px-6 md:px-12 max-w-7xl mx-auto player-shadow border border-surface-container/20">
-        <div className="text-center mb-12 md:mb-16 space-y-2">
-          <h2 className="font-serif text-3xl md:text-4xl text-on-surface font-medium">
-            Voci giapponesi da scoprire
-          </h2>
-          <p className="font-sans text-sm md:text-base text-on-surface-variant/80 max-w-2xl mx-auto leading-relaxed">
-            Suggerimenti editoriali: aprendo una scheda cerchiamo il titolo nelle fonti (Wikisource, Gutenberg, Liber Liber e cataloghi) così puoi importarlo davvero in Libreria.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-8">
-          {recommendedBooks.map((book, index) => (
             <motion.div
-              key={book.id}
-              initial={{ opacity: 0, y: 20 }}
+              initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: index * 0.1, duration: 0.5 }}
-              onClick={() => openBookDetails(book)}
-              className="group cursor-pointer flex flex-col items-center"
+              transition={{ duration: 0.75, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
+              className="w-full lg:w-[56%] space-y-6 text-center lg:text-left"
             >
-              <div className="w-full aspect-[3/4] overflow-hidden rounded-xl bg-white mb-4 shadow-sm group-hover:shadow-lg transition-all duration-500 transform group-hover:-translate-y-2">
-                <img
-                  src={book.coverUrl}
-                  alt={book.title}
-                  className="w-full h-full object-cover group-hover:scale-104 transition-transform duration-500"
-                />
+              <div className="space-y-4">
+                <p className="font-sans text-sm text-secondary">
+                  Un piccolo spazio, pensato per te
+                </p>
+                <h1 className="font-serif text-4xl md:text-6xl text-on-surface leading-[1.08] font-medium">
+                  Buon compleanno,
+                  <span className="block text-secondary">Vale</span>
+                </h1>
+                <p className="home-letter text-lg md:text-xl text-on-surface-variant max-w-xl mx-auto lg:mx-0">
+                  Qui trovi storie scelte per te — da aprire, tenere da parte, o andare a cercare tra gli scaffali.
+                </p>
               </div>
-              <div className="text-center space-y-1">
-                <h3 className="font-sans font-semibold text-base text-on-surface group-hover:text-primary transition-colors duration-300 line-clamp-1 px-1">
-                  {book.title}
-                </h3>
-                <p className="font-sans text-sm text-on-surface-variant/70 italic">{book.author}</p>
-                <div className="pt-1">
-                  <span className="inline-block px-3 py-0.5 bg-surface-container text-tertiary font-sans font-semibold text-[10px] tracking-widest uppercase rounded-full">
-                    {book.category}
-                  </span>
-                </div>
+
+              <div className="pt-2 space-y-2 max-w-xl mx-auto lg:mx-0">
+                <p className="font-serif text-2xl md:text-3xl text-on-surface leading-snug">
+                  {heroBook.title}
+                </p>
+                <p className="font-sans text-sm text-on-surface-variant/80 italic">
+                  di {heroBook.author}
+                </p>
+                <p className="font-sans text-sm md:text-base text-on-surface-variant/80 leading-relaxed pt-1">
+                  {heroBook.description}
+                </p>
+              </div>
+
+              <div className="pt-2 flex flex-wrap items-center justify-center lg:justify-start gap-3">
+                <button
+                  type="button"
+                  onClick={() => openBookDetails(heroBook)}
+                  className="px-7 py-3 bg-secondary text-white rounded-full font-sans text-sm font-medium hover:opacity-90 transition cursor-pointer"
+                >
+                  Apri questo libro
+                </button>
+                <button
+                  type="button"
+                  onClick={onOpenChat}
+                  className="px-6 py-3 text-on-surface-variant font-sans text-sm underline-offset-4 hover:underline cursor-pointer"
+                >
+                  Oppure parla con Rù
+                </button>
               </div>
             </motion.div>
-          ))}
+          </div>
         </div>
       </section>
 
-      <section className="max-w-4xl mx-auto py-4" aria-labelledby="faq-title">
-        <div className="text-center mb-8 space-y-2">
-          <span className="inline-flex items-center gap-2 text-primary font-sans font-semibold text-xs tracking-widest uppercase">
-            <MessageCircle className="w-4 h-4" />
-            Una guida per iniziare
-          </span>
-          <h2 id="faq-title" className="font-serif text-3xl md:text-4xl text-on-surface font-medium">
-            Domande frequenti
-          </h2>
-          <p className="font-sans text-sm md:text-base text-on-surface-variant/80 max-w-2xl mx-auto leading-relaxed">
-            Come orientarti nella biblioteca e usare al meglio la chat di Rù.
+      {/* Cards kept: personal shelf for Vale */}
+      <section className="px-4 md:px-16">
+        <div className="max-w-7xl mx-auto">
+          <div className="mb-10 md:mb-14 max-w-2xl">
+            <h2 className="font-serif text-3xl md:text-4xl text-on-surface font-medium">
+              Voci giapponesi da scoprire
+            </h2>
+            <p className="mt-3 font-sans text-sm md:text-base text-on-surface-variant/80 leading-relaxed">
+              Una selezione per te. Tocca una card: cerchiamo il titolo nelle fonti, così puoi importarlo o vedere dove acquistarlo.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-7 gap-y-10">
+            {recommendedBooks.map((book, index) => (
+              <motion.button
+                key={book.id}
+                type="button"
+                initial={{ opacity: 0, y: 16 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, margin: '-40px' }}
+                transition={{ delay: index * 0.06, duration: 0.45 }}
+                onClick={() => openBookDetails(book)}
+                className="home-book-card group cursor-pointer text-left bg-transparent border-0 p-0"
+              >
+                <div className="w-full aspect-[3/4] overflow-hidden rounded-xl bg-white mb-4 shadow-sm">
+                  <img
+                    src={book.coverUrl}
+                    alt={book.title}
+                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                  />
+                </div>
+                <div className="space-y-1 px-0.5">
+                  <h3 className="font-serif text-lg text-on-surface leading-snug group-hover:text-secondary transition-colors">
+                    {book.title}
+                  </h3>
+                  <p className="font-sans text-sm text-on-surface-variant/70 italic">{book.author}</p>
+                </div>
+              </motion.button>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Quiet letter — no heavy box */}
+      <section className="px-4 md:px-16">
+        <div className="max-w-2xl mx-auto text-center space-y-5">
+          <Sparkles className="w-5 h-5 text-secondary mx-auto" />
+          <p className="home-letter text-xl md:text-2xl text-on-surface">
+            Ho immaginato questo piccolo spazio per te, Vale: per la tua passione per la letteratura giapponese e per tutte le storie che aspettano di essere scoperte.
+          </p>
+          <p className="font-sans text-sm text-on-surface-variant/75 leading-relaxed">
+            Spero che ogni libro qui ti regali un momento speciale. Buon compleanno.
           </p>
         </div>
-
-        <div className="space-y-3">
-          {FAQ_ITEMS.map((item, index) => (
-            <details
-              key={item.question}
-              open={index === 0}
-              className="group rounded-2xl border border-surface-container-high bg-white/70 px-5 md:px-6 shadow-sm"
-            >
-              <summary className="cursor-pointer list-none py-4 font-sans font-semibold text-on-surface marker:hidden">
-                <span className="flex items-center justify-between gap-4">
-                  {item.question}
-                  <span className="text-primary text-xl leading-none transition-transform group-open:rotate-45" aria-hidden="true">
-                    +
-                  </span>
-                </span>
-              </summary>
-              <p className="pb-5 pr-8 font-sans text-sm md:text-base leading-relaxed text-on-surface-variant">
-                {item.answer}
-              </p>
-            </details>
-          ))}
-        </div>
-
-        <div className="mt-7 flex justify-center">
-          <button
-            type="button"
-            onClick={onOpenChat}
-            className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 font-sans text-sm font-semibold text-white shadow-sm transition hover:opacity-90 cursor-pointer"
-          >
-            <MessageCircle className="w-4 h-4" />
-            Prova la chat di Rù
-          </button>
-        </div>
       </section>
 
-      <section className="py-12 max-w-4xl mx-auto text-center">
-        <div className="bg-surface-container-high/45 rounded-3xl p-8 md:p-12 space-y-6 shadow-sm border border-outline-variant/15 relative overflow-hidden">
-          <div className="absolute -top-10 -right-10 w-40 h-40 bg-primary/5 rounded-full blur-2xl" />
-          <div className="absolute -bottom-10 -left-10 w-40 h-40 bg-secondary/5 rounded-full blur-2xl" />
-
-          <div className="flex justify-center">
-            <span className="p-3 bg-surface rounded-full text-primary shadow-sm">
-              <Sparkles className="w-7 h-7" />
-            </span>
+      <section className="px-4 md:px-16 pb-8" aria-labelledby="faq-title">
+        <div className="max-w-3xl mx-auto">
+          <div className="mb-8 space-y-2">
+            <h2 id="faq-title" className="font-serif text-3xl text-on-surface font-medium">
+              Se ti serve una mano
+            </h2>
+            <p className="font-sans text-sm text-on-surface-variant/80 leading-relaxed">
+              Come orientarti nella biblioteca e nella chat di Rù.
+            </p>
           </div>
 
           <div className="space-y-2">
-            <h2 className="font-serif text-2xl md:text-3xl text-on-surface font-medium">
-              Una biblioteca, scelta pensando a te
-            </h2>
-            <p className="font-sans text-sm text-on-surface-variant/80 max-w-md mx-auto leading-relaxed">
-              Ho immaginato questo piccolo spazio per te, Vale: per la tua passione per la letteratura giapponese e per tutte le storie che aspettano di essere scoperte. Spero che ogni libro qui ti regali un momento speciale. Buon compleanno!
-            </p>
+            {FAQ_ITEMS.map((item, index) => (
+              <details
+                key={item.question}
+                open={index === 0}
+                className="group border-b border-surface-container-high py-1"
+              >
+                <summary className="cursor-pointer list-none py-4 font-sans font-medium text-on-surface marker:hidden">
+                  <span className="flex items-center justify-between gap-4">
+                    {item.question}
+                    <span className="text-secondary text-lg leading-none transition-transform group-open:rotate-45" aria-hidden="true">
+                      +
+                    </span>
+                  </span>
+                </summary>
+                <p className="pb-5 pr-6 font-sans text-sm leading-relaxed text-on-surface-variant">
+                  {item.answer}
+                </p>
+              </details>
+            ))}
+          </div>
+
+          <div className="mt-8">
+            <button
+              type="button"
+              onClick={onOpenChat}
+              className="inline-flex items-center gap-2 rounded-full bg-primary px-6 py-3 font-sans text-sm font-medium text-white transition hover:opacity-90 cursor-pointer"
+            >
+              <MessageCircle className="w-4 h-4" />
+              Scrivi a Rù
+            </button>
           </div>
         </div>
       </section>
