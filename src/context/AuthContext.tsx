@@ -18,7 +18,11 @@ interface AuthContextType {
   isAuthenticated: boolean;
   isLoading: boolean;
   login: (email: string, password: string) => Promise<{ success: boolean; error?: string }>;
-  register: (username: string, email: string, password: string) => Promise<{ success: boolean; error?: string }>;
+  register: (
+    username: string,
+    email: string,
+    password: string
+  ) => Promise<{ success: boolean; error?: string; needsEmailConfirmation?: boolean }>;
   logout: () => Promise<void>;
   updateProfile: (username: string) => Promise<{ success: boolean; error?: string }>;
 }
@@ -87,7 +91,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return { success: true };
   };
 
-  const register = async (username: string, email: string, password: string): Promise<{ success: boolean; error?: string }> => {
+  const register = async (
+    username: string,
+    email: string,
+    password: string
+  ): Promise<{ success: boolean; error?: string; needsEmailConfirmation?: boolean }> => {
     const { data, error } = await supabase.auth.signUp({
       email,
       password,
@@ -102,8 +110,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (error) return { success: false, error: error.message };
 
     // Il profilo viene creato dal trigger Supabase handle_new_user.
-    // Non duplicare l'inserimento nel frontend: i trigger sono atomici e gestiscono anche i provider OAuth futuri.
-    return { success: true };
+    // Con conferma email attiva, Supabase non apre sessione finché l’utente non clicca il link ricevuto.
+    const needsEmailConfirmation = !data.session;
+    return { success: true, needsEmailConfirmation };
   };
 
   const logout = async () => {
