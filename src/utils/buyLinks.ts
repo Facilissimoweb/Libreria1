@@ -50,7 +50,8 @@ export const getBuyLinks = (input: BuyLinkInput): BuyLink[] => {
     {
       id: 'ibs',
       label: 'IBS',
-      url: `https://www.ibs.it/ser/serp/?q=${encoded}`,
+      // /ser/serp/ is the old catalog path and now 404s; current search is /search/?query=
+      url: `https://www.ibs.it/search/?query=${encoded}`,
       hint,
     },
     {
