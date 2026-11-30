@@ -312,9 +312,16 @@ const searchBooks = async (query: string) => {
   searchUrl.searchParams.set('subtype', 'page');
   searchUrl.searchParams.set('_fields', 'id,title,url,subtype');
 
-  const upstream = await fetch(searchUrl, { headers: { 'User-Agent': USER_AGENT } });
-  if (!upstream.ok) {
-    throw new Error(`Ricerca Liber Liber non riuscita (HTTP ${upstream.status}).`);
+  const upstream = await fetch(searchUrl, {
+    headers: {
+      'User-Agent': USER_AGENT,
+      Accept: 'application/json',
+    },
+  });
+  const contentType = upstream.headers.get('content-type') || '';
+  // Cloudflare often challenges Vercel IPs with HTML 403 — treat as empty catalog.
+  if (!upstream.ok || !contentType.includes('application/json')) {
+    return [];
   }
   const results: unknown = JSON.parse(await readTextWithLimit(upstream, MAX_PAGE_BYTES));
   if (!Array.isArray(results)) {
