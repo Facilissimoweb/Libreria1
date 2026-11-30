@@ -2,11 +2,12 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Search, Compass, Heart, Sparkles, Filter, Leaf, Coffee, HelpCircle, X, CheckSquare,
-  Globe, Plus, Loader2, ExternalLink, ShoppingBag, ArrowRight,
+  Globe, Plus, Loader2, ExternalLink, ShoppingBag, ArrowRight, Clapperboard, Film,
 } from 'lucide-react';
 import { Book } from '../types';
 import { MOOD_READING_MAP } from '../data';
 import { BookSearchService, ExternalBook } from '../utils/bookSearch';
+import { MovieSearchService, CinemaTitle } from '../utils/movieSearch';
 import { BookService } from '../utils/database';
 import { useAuth } from '../context/AuthContext';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -33,6 +34,13 @@ export default function SearchPage({ books, onNavigateToLibrary }: SearchPagePro
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState('');
+  const [contentScope, setContentScope] = useState<'books' | 'cinema'>('books');
+  const [cinemaKind, setCinemaKind] = useState<'all' | 'documentary'>('all');
+  const [cinemaResults, setCinemaResults] = useState<CinemaTitle[]>([]);
+  const [cinemaAttribution, setCinemaAttribution] = useState<string | null>(null);
+  const [isSearchingCinema, setIsSearchingCinema] = useState(false);
+  const [cinemaError, setCinemaError] = useState<string | null>(null);
+  const [selectedCinema, setSelectedCinema] = useState<CinemaTitle | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<'Tutti' | 'Classici' | 'Poesia' | 'Romanzi' | 'Filosofia'>('Tutti');
   const [detailTarget, setDetailTarget] = useState<DetailTarget | null>(null);
   const [isAddingManual, setIsAddingManual] = useState(false);
@@ -77,6 +85,27 @@ export default function SearchPage({ books, onNavigateToLibrary }: SearchPagePro
   }, [books, selectedCategory, searchQuery]);
 
   useEffect(() => {
+    if (contentScope !== 'cinema') return;
+    const timer = setTimeout(async () => {
+      setIsSearchingCinema(true);
+      setCinemaError(null);
+      try {
+        const data = await MovieSearchService.search(searchQuery, cinemaKind);
+        setCinemaResults(data.results);
+        setCinemaAttribution(data.attribution || null);
+        if (data.error) setCinemaError(data.error);
+      } catch (error) {
+        setCinemaResults([]);
+        setCinemaError(error instanceof Error ? error.message : 'Ricerca cinema non disponibile.');
+      } finally {
+        setIsSearchingCinema(false);
+      }
+    }, 450);
+    return () => clearTimeout(timer);
+  }, [contentScope, searchQuery, cinemaKind]);
+
+  useEffect(() => {
+    if (contentScope !== 'books') return;
     const timer = setTimeout(async () => {
       if (searchQuery.length >= 3) {
         setIsSearchingExternal(true);
@@ -122,7 +151,7 @@ export default function SearchPage({ books, onNavigateToLibrary }: SearchPagePro
     }, 800);
 
     return () => clearTimeout(timer);
-  }, [searchQuery, searchMode]);
+  }, [contentScope, searchQuery, searchMode]);
 
   const isSearching = searchQuery.length >= 3;
   const displayResults = useMemo(
@@ -432,11 +461,31 @@ export default function SearchPage({ books, onNavigateToLibrary }: SearchPagePro
       transition={{ duration: 0.5 }}
       className="max-w-7xl mx-auto px-4 md:px-16 space-y-16"
     >
-      <div className="space-y-2 text-center md:text-left pt-6 md:pt-10">
+      <div className="space-y-4 text-center md:text-left pt-6 md:pt-10">
         <h1 className="font-serif text-3xl md:text-4xl text-on-surface font-semibold">Esplora la Galleria</h1>
         <p className="font-sans text-sm text-on-surface-variant/70">
-          Cerca nei cataloghi, apri i testi della galleria (stesso collegamento a fonti e acquisto della Home), oppure organizza per umore in Da Leggere.
+          Libri nei cataloghi, oppure film e documentari con trama, regia e piattaforme di visione in Italia.
         </p>
+        <div className="inline-flex rounded-full border border-surface-container-high bg-white p-1 gap-1">
+          <button
+            type="button"
+            onClick={() => setContentScope('books')}
+            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-[10px] font-bold uppercase tracking-widest cursor-pointer ${
+              contentScope === 'books' ? 'bg-primary text-white' : 'text-on-surface-variant'
+            }`}
+          >
+            <Search className="w-3.5 h-3.5" /> Libri
+          </button>
+          <button
+            type="button"
+            onClick={() => setContentScope('cinema')}
+            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-[10px] font-bold uppercase tracking-widest cursor-pointer ${
+              contentScope === 'cinema' ? 'bg-primary text-white' : 'text-on-surface-variant'
+            }`}
+          >
+            <Clapperboard className="w-3.5 h-3.5" /> Cinema
+          </button>
+        </div>
       </div>
 
       <section className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
@@ -451,60 +500,192 @@ export default function SearchPage({ books, onNavigateToLibrary }: SearchPagePro
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Titolo, autore..."
+                  placeholder={contentScope === 'cinema' ? 'Titolo, regista…' : 'Titolo, autore...'}
                   className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white border border-surface-container-high focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all font-sans text-xs"
                 />
                 <Search className="w-4 h-4 text-on-surface-variant/50 absolute left-3.5 top-1/2 -translate-y-1/2" />
               </div>
             </div>
-            <div className="space-y-3">
-              <span className="font-sans font-semibold text-xs tracking-wider uppercase text-on-surface-variant flex items-center gap-1.5 pb-1 border-b border-surface-container-high">
-                <Globe className="w-3.5 h-3.5 text-primary" /> Sorgente
-              </span>
-              <div className="grid grid-cols-1 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setSearchMode('all')}
-                  className={`px-3 py-2 rounded-lg font-sans text-[10px] font-bold uppercase transition-all cursor-pointer ${searchMode === 'all' ? 'bg-primary text-white' : 'bg-surface border text-on-surface-variant'}`}
-                >
-                  Tutti i cataloghi
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSearchMode('downloadable')}
-                  className={`px-3 py-2 rounded-lg font-sans text-[10px] font-bold uppercase transition-all cursor-pointer ${searchMode === 'downloadable' ? 'bg-primary text-white' : 'bg-surface border text-on-surface-variant'}`}
-                >
-                  Testi gratuiti integrali
-                </button>
-              </div>
-              <p className="text-[10px] leading-relaxed text-on-surface-variant">
-                Scrivi almeno 3 lettere per cercare nei cataloghi. Senza ricerca vedi la galleria: ogni testo si apre con fonti, import e dove acquistarlo.
-              </p>
-            </div>
 
-            <div className="space-y-3">
-              <span className="font-sans font-semibold text-xs tracking-wider uppercase text-on-surface-variant flex items-center gap-1.5 pb-1 border-b border-surface-container-high">
-                <Filter className="w-3.5 h-3.5 text-primary" /> Categorie
-              </span>
-              <div className="flex flex-col gap-1.5">
-                {(['Tutti', 'Classici', 'Poesia', 'Romanzi', 'Filosofia'] as const).map((cat) => (
+            {contentScope === 'cinema' ? (
+              <div className="space-y-3">
+                <span className="font-sans font-semibold text-xs tracking-wider uppercase text-on-surface-variant flex items-center gap-1.5 pb-1 border-b border-surface-container-high">
+                  <Film className="w-3.5 h-3.5 text-primary" /> Tipo
+                </span>
+                <div className="grid grid-cols-1 gap-2">
                   <button
-                    key={cat}
                     type="button"
-                    onClick={() => setSelectedCategory(cat)}
-                    className={`w-full text-left px-3.5 py-2 rounded-lg font-sans text-xs font-semibold tracking-wider uppercase transition-all duration-300 cursor-pointer ${
-                      selectedCategory === cat ? 'bg-primary text-white shadow-sm' : 'text-on-surface-variant hover:bg-surface-container'
-                    }`}
+                    onClick={() => setCinemaKind('all')}
+                    className={`px-3 py-2 rounded-lg font-sans text-[10px] font-bold uppercase transition-all cursor-pointer ${cinemaKind === 'all' ? 'bg-primary text-white' : 'bg-surface border text-on-surface-variant'}`}
                   >
-                    {cat}
+                    Film e serie
                   </button>
-                ))}
+                  <button
+                    type="button"
+                    onClick={() => setCinemaKind('documentary')}
+                    className={`px-3 py-2 rounded-lg font-sans text-[10px] font-bold uppercase transition-all cursor-pointer ${cinemaKind === 'documentary' ? 'bg-primary text-white' : 'bg-surface border text-on-surface-variant'}`}
+                  >
+                    Documentari
+                  </button>
+                </div>
+                <p className="text-[10px] leading-relaxed text-on-surface-variant">
+                  Schede via TMDB (italiano): locandina, trama, regia e dove guardarlo in Italia (Netflix, Prime, RaiPlay…).
+                </p>
               </div>
-            </div>
+            ) : (
+              <>
+                <div className="space-y-3">
+                  <span className="font-sans font-semibold text-xs tracking-wider uppercase text-on-surface-variant flex items-center gap-1.5 pb-1 border-b border-surface-container-high">
+                    <Globe className="w-3.5 h-3.5 text-primary" /> Sorgente
+                  </span>
+                  <div className="grid grid-cols-1 gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setSearchMode('all')}
+                      className={`px-3 py-2 rounded-lg font-sans text-[10px] font-bold uppercase transition-all cursor-pointer ${searchMode === 'all' ? 'bg-primary text-white' : 'bg-surface border text-on-surface-variant'}`}
+                    >
+                      Tutti i cataloghi
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSearchMode('downloadable')}
+                      className={`px-3 py-2 rounded-lg font-sans text-[10px] font-bold uppercase transition-all cursor-pointer ${searchMode === 'downloadable' ? 'bg-primary text-white' : 'bg-surface border text-on-surface-variant'}`}
+                    >
+                      Testi gratuiti integrali
+                    </button>
+                  </div>
+                  <p className="text-[10px] leading-relaxed text-on-surface-variant">
+                    Scrivi almeno 3 lettere per cercare nei cataloghi. Senza ricerca vedi la galleria: ogni testo si apre con fonti, import e dove acquistarlo.
+                  </p>
+                </div>
+
+                <div className="space-y-3">
+                  <span className="font-sans font-semibold text-xs tracking-wider uppercase text-on-surface-variant flex items-center gap-1.5 pb-1 border-b border-surface-container-high">
+                    <Filter className="w-3.5 h-3.5 text-primary" /> Categorie
+                  </span>
+                  <div className="flex flex-col gap-1.5">
+                    {(['Tutti', 'Classici', 'Poesia', 'Romanzi', 'Filosofia'] as const).map((cat) => (
+                      <button
+                        key={cat}
+                        type="button"
+                        onClick={() => setSelectedCategory(cat)}
+                        className={`w-full text-left px-3.5 py-2 rounded-lg font-sans text-xs font-semibold tracking-wider uppercase transition-all duration-300 cursor-pointer ${
+                          selectedCategory === cat ? 'bg-primary text-white shadow-sm' : 'text-on-surface-variant hover:bg-surface-container'
+                        }`}
+                      >
+                        {cat}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </>
+            )}
           </div>
         </div>
 
         <div className="lg:col-span-9 space-y-4">
+          {contentScope === 'cinema' ? (
+            <>
+              <div className="flex justify-between items-center px-2 gap-3 flex-wrap">
+                <span className="font-sans font-semibold text-xs text-on-surface-variant/70 tracking-widest uppercase">
+                  Cinema ({cinemaResults.length})
+                </span>
+                {cinemaAttribution && (
+                  <span className="font-sans text-[10px] text-on-surface-variant/70 max-w-md text-right">
+                    {cinemaAttribution}
+                  </span>
+                )}
+              </div>
+
+              {isSearchingCinema && (
+                <div className="flex items-center gap-2 text-xs font-sans text-primary animate-pulse">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" /> Cerco film e documentari…
+                </div>
+              )}
+
+              {cinemaError && (
+                <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">
+                  {cinemaError}
+                </p>
+              )}
+
+              {cinemaResults.length > 0 ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                  {cinemaResults.map((title, index) => {
+                    const tiltClass = index % 2 === 0 ? 'home-cover-tilt--left' : 'home-cover-tilt--right';
+                    const platforms = [
+                      ...title.providers.flatrate,
+                      ...title.providers.rent.slice(0, 2),
+                    ];
+                    return (
+                      <button
+                        key={title.id}
+                        type="button"
+                        onClick={() => setSelectedCinema(title)}
+                        className="home-book-card group cursor-pointer text-left border-0 p-0"
+                      >
+                        <div className="home-shelf-card h-full flex flex-col items-center px-5 pt-7 pb-6">
+                          <div className={`home-cover-tilt ${tiltClass} mb-5`}>
+                            {title.posterUrl ? (
+                              <img
+                                src={title.posterUrl}
+                                alt={title.title}
+                                loading="lazy"
+                                className="home-cover w-full h-full object-cover rounded-sm book-shadow"
+                                onError={(event) => {
+                                  event.currentTarget.style.display = 'none';
+                                  const fallback = event.currentTarget.nextElementSibling;
+                                  if (fallback instanceof HTMLElement) fallback.hidden = false;
+                                }}
+                              />
+                            ) : null}
+                            <div
+                              hidden={Boolean(title.posterUrl)}
+                              className="w-full h-full rounded-sm bg-surface-container flex items-center justify-center book-shadow"
+                            >
+                              <Clapperboard className="w-8 h-8 text-on-surface-variant/40" />
+                            </div>
+                          </div>
+                          <div className="w-full space-y-1.5 text-center">
+                            <p className="font-sans text-[10px] uppercase tracking-widest text-on-surface-variant/70">
+                              {title.mediaType === 'tv' ? 'Serie' : 'Film'}
+                              {title.year ? ` · ${title.year}` : ''}
+                            </p>
+                            <h3 className="font-serif text-lg text-on-surface leading-snug group-hover:text-secondary transition-colors">
+                              {title.title}
+                            </h3>
+                            {title.directors.length > 0 && (
+                              <p className="font-sans text-sm text-on-surface-variant/70 italic">
+                                di {title.directors.join(', ')}
+                              </p>
+                            )}
+                            {platforms.length > 0 ? (
+                              <p className="font-sans text-[10px] text-primary font-semibold uppercase tracking-widest pt-1">
+                                {platforms.map((p) => p.name).slice(0, 3).join(' · ')}
+                              </p>
+                            ) : (
+                              <p className="font-sans text-[10px] text-on-surface-variant/60 pt-1">
+                                Piattaforme IT non elencate
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                !isSearchingCinema && (
+                  <div className="bg-white rounded-2xl py-12 px-6 border border-surface-container-high/45 text-center space-y-3">
+                    <Clapperboard className="w-10 h-10 text-on-surface-variant/40 mx-auto" />
+                    <p className="font-serif text-lg text-on-surface">Nessun titolo trovato</p>
+                    <p className="text-sm text-on-surface-variant">Prova un altro titolo o passa a Documentari.</p>
+                  </div>
+                )
+              )}
+            </>
+          ) : (
+            <>
           <div className="flex justify-between items-center px-2">
             <span className="font-sans font-semibold text-xs text-on-surface-variant/70 tracking-widest uppercase">
               {isSearching ? `Risultati (${displayResults.length})` : `Galleria (${displayResults.length})`}
@@ -633,9 +814,12 @@ export default function SearchPage({ books, onNavigateToLibrary }: SearchPagePro
               )}
             </div>
           )}
+            </>
+          )}
         </div>
       </section>
 
+      {contentScope === 'books' && (
       <section className="bg-surface-container-low rounded-3xl p-8 md:p-12 border border-surface-container/50 space-y-8 player-shadow relative overflow-hidden max-w-6xl mx-auto">
         <div className="text-center md:text-left space-y-3">
           <span className="flex items-center justify-center md:justify-start gap-1.5 font-sans font-semibold text-xs tracking-widest text-secondary uppercase">
@@ -755,6 +939,7 @@ export default function SearchPage({ books, onNavigateToLibrary }: SearchPagePro
           </div>
         </div>
       </section>
+      )}
 
       <AnimatePresence>
         {isAddingManual && (
@@ -1078,6 +1263,144 @@ export default function SearchPage({ books, onNavigateToLibrary }: SearchPagePro
                     </button>
                   )}
                 </div>
+              </div>
+            </motion.div>
+          </div>
+        )}
+
+        {selectedCinema && (
+          <div className="fixed inset-0 bg-black/30 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              className="bg-surface max-w-2xl w-full rounded-2xl overflow-hidden player-shadow border border-surface-container-high relative max-h-[90vh] flex flex-col"
+            >
+              <button
+                type="button"
+                onClick={() => setSelectedCinema(null)}
+                className="absolute top-4 right-4 p-2 bg-surface-container/50 hover:bg-surface-container rounded-full z-10 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+
+              <div className="overflow-y-auto p-6 md:p-8 space-y-6">
+                <div className="flex flex-col sm:flex-row gap-6">
+                  <div className="w-32 sm:w-40 flex-shrink-0 mx-auto sm:mx-0">
+                    {selectedCinema.posterUrl ? (
+                      <img
+                        src={selectedCinema.posterUrl}
+                        alt={selectedCinema.title}
+                        className="w-full rounded-lg shadow-md object-cover aspect-[2/3]"
+                      />
+                    ) : (
+                      <div className="w-full aspect-[2/3] rounded-lg bg-surface-container flex items-center justify-center">
+                        <Film className="w-10 h-10 text-on-surface-variant/40" />
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex-1 space-y-3 text-center sm:text-left">
+                    <div className="space-y-1">
+                      <span className="px-2.5 py-0.5 bg-primary-fixed text-on-primary-fixed-variant font-sans font-semibold text-[10px] tracking-widest uppercase rounded">
+                        {selectedCinema.mediaType === 'tv' ? 'Serie' : 'Film'}
+                        {selectedCinema.year ? ` · ${selectedCinema.year}` : ''}
+                      </span>
+                      <h3 className="font-serif text-2xl text-on-surface font-medium">{selectedCinema.title}</h3>
+                      {selectedCinema.directors.length > 0 && (
+                        <p className="font-sans text-sm text-secondary italic">
+                          Regia: {selectedCinema.directors.join(', ')}
+                        </p>
+                      )}
+                      {selectedCinema.genres.length > 0 && (
+                        <p className="font-sans text-xs text-on-surface-variant">
+                          {selectedCinema.genres.join(' · ')}
+                        </p>
+                      )}
+                      {selectedCinema.rating != null && (
+                        <p className="font-sans text-xs text-on-surface-variant/80">
+                          Voto TMDB: {selectedCinema.rating}/10
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="border-t border-surface-container-high pt-5 space-y-2">
+                  <h4 className="font-serif text-base font-semibold">Trama</h4>
+                  <p className="font-sans text-sm text-on-surface-variant/90 leading-relaxed">
+                    {selectedCinema.overview}
+                  </p>
+                </div>
+
+                <div className="border-t border-surface-container-high pt-5 space-y-3">
+                  <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-on-surface-variant/70">
+                    <Clapperboard className="w-3.5 h-3.5" />
+                    Dove vederlo in Italia
+                  </div>
+                  {(() => {
+                    const streaming = selectedCinema.providers.flatrate;
+                    const rent = selectedCinema.providers.rent;
+                    const buy = selectedCinema.providers.buy;
+                    const hasAny = streaming.length + rent.length + buy.length > 0;
+                    if (!hasAny) {
+                      return (
+                        <p className="font-sans text-sm text-on-surface-variant">
+                          Nessuna piattaforma italiana elencata al momento (i cataloghi cambiano spesso).
+                        </p>
+                      );
+                    }
+                    const renderGroup = (label: string, items: typeof streaming) =>
+                      items.length > 0 ? (
+                        <div key={label} className="space-y-2">
+                          <p className="font-sans text-[10px] font-bold uppercase tracking-widest text-on-surface-variant/70">
+                            {label}
+                          </p>
+                          <div className="flex flex-wrap gap-2">
+                            {items.map((provider) => (
+                              <span
+                                key={`${label}-${provider.id}-${provider.name}`}
+                                className="inline-flex items-center gap-2 rounded-full border border-surface-container-high bg-white px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-on-surface-variant"
+                              >
+                                {provider.logoUrl && (
+                                  <img
+                                    src={provider.logoUrl}
+                                    alt=""
+                                    className="w-5 h-5 rounded"
+                                    loading="lazy"
+                                  />
+                                )}
+                                {provider.name}
+                              </span>
+                            ))}
+                          </div>
+                        </div>
+                      ) : null;
+                    return (
+                      <div className="space-y-4">
+                        {renderGroup('In streaming', streaming)}
+                        {renderGroup('Noleggio', rent)}
+                        {renderGroup('Acquisto', buy)}
+                        {selectedCinema.providers.link && (
+                          <a
+                            href={selectedCinema.providers.link}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-primary hover:underline cursor-pointer"
+                          >
+                            Maggiori dettagli su JustWatch <ExternalLink className="w-2.5 h-2.5" />
+                          </a>
+                        )}
+                      </div>
+                    );
+                  })()}
+                </div>
+
+                {(cinemaAttribution || selectedCinema.sample) && (
+                  <p className="font-sans text-[10px] text-on-surface-variant/60 border-t border-surface-container-high pt-4">
+                    {cinemaAttribution
+                      || 'Dati di esempio. Collega TMDB_API_KEY per risultati e piattaforme aggiornati.'}
+                  </p>
+                )}
               </div>
             </motion.div>
           </div>

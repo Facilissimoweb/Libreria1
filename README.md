@@ -19,10 +19,15 @@ View your app in AI Studio: https://ai.studio/apps/939035cf-4bd6-4efd-9987-f4bbc
    - `VITE_SUPABASE_URL`
    - `VITE_SUPABASE_ANON_KEY`
    - `GEMINI_API_KEY` per la chat Rù (chiave server-side; non usare il prefisso `VITE_`)
+   - `TMDB_API_KEY` per film/documentari e piattaforme IT (chiave server-side; senza chiave la ricerca Cinema usa dati di esempio)
 3. Run the app:
    `npm run dev`
 
-In Vercel, configura `GEMINI_API_KEY` in Environment Variables per Production e Preview. La chat usa Gemini 3.5 Flash-Lite; la quota gratuita ha limiti e Google può usare i contenuti per migliorare i propri prodotti. Le richieste passano da `/api/chat`, quindi la chiave non viene inviata al browser.
+In Vercel, configura `GEMINI_API_KEY` e `TMDB_API_KEY` in Environment Variables per Production e Preview. La chat usa Gemini 3.5 Flash-Lite; la quota gratuita ha limiti e Google può usare i contenuti per migliorare i propri prodotti. Le richieste passano da `/api/chat` e `/api/movies`, quindi le chiavi non vengono inviate al browser.
+
+### Cinema (TMDB)
+
+In Ricerca → **Cinema** puoi cercare film e documentari in italiano (locandine, trama, regia, genere) e vedere dove sono disponibili in streaming/noleggio/acquisto in Italia. I dati arrivano da [TMDB](https://www.themoviedb.org/) (language=it-IT + `/watch/providers` filtrato su IT): una sola API copre schede e piattaforme, senza bisogno di Watchmode. Senza `TMDB_API_KEY` l’app mostra titoli di esempio.
 
 ## Configurazione Supabase
 

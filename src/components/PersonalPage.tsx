@@ -145,7 +145,11 @@ export default function PersonalPage({ onNavigateToHome, onNavigateToLibrary, on
     try {
       const res = await register(username, email, password);
       if (res.success) {
-        setAuthSuccess('Registrazione completata! Benvenuto nel Santuario.');
+        setAuthSuccess(
+          res.needsEmailConfirmation
+            ? 'Richiesta inviata. Controlla la casella email e conferma il messaggio di Supabase: solo dopo la conferma potrai accedere.'
+            : 'Registrazione completata! Benvenuto nel Santuario.'
+        );
       } else {
         setAuthError(res.error || "Errore di registrazione.");
       }
@@ -381,9 +385,21 @@ export default function PersonalPage({ onNavigateToHome, onNavigateToLibrary, on
 
       {!isAuthenticated || !currentUser ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          <div className="lg:col-span-5 bg-surface-container/40 p-6 rounded-2xl">
-             <h3 className="font-serif text-2xl font-semibold text-primary mb-4">Autenticazione Supabase Cloud</h3>
-             <p className="text-sm text-on-surface-variant leading-relaxed">Il Santuario è ora migrato nel cloud. I tuoi dati sono protetti e sincronizzati su tutti i dispositivi.</p>
+          <div className="lg:col-span-5 bg-surface-container/40 p-6 rounded-2xl space-y-4">
+             <h3 className="font-serif text-2xl font-semibold text-primary mb-1">Autenticazione Supabase Cloud</h3>
+             <p className="text-sm text-on-surface-variant leading-relaxed">Il Santuario è migrato nel cloud. I tuoi dati sono protetti e sincronizzati su tutti i dispositivi.</p>
+             {isRegisterMode && (
+               <div className="rounded-xl border border-primary/20 bg-primary/5 px-4 py-3 space-y-2">
+                 <p className="font-sans text-xs font-bold uppercase tracking-widest text-primary">Conferma email obbligatoria</p>
+                 <p className="text-sm text-on-surface-variant leading-relaxed">
+                   Dopo aver inviato la registrazione, Supabase ti manda un’email di conferma.
+                   <strong className="font-semibold text-on-surface"> Solo dopo aver aperto quel messaggio e confermato l’indirizzo</strong> l’account diventa attivo e puoi accedere.
+                 </p>
+                 <p className="text-xs text-on-surface-variant/80 leading-relaxed">
+                   Controlla anche spam o promozioni. Finché non confermi, l’accesso con email e password non funziona.
+                 </p>
+               </div>
+             )}
           </div>
 
           <div className="lg:col-span-7 bg-surface-container-lowest border p-6 md:p-8 rounded-2xl">
@@ -415,6 +431,12 @@ export default function PersonalPage({ onNavigateToHome, onNavigateToLibrary, on
                   <label className="block text-xs font-semibold uppercase mb-1.5">Conferma Password</label>
                   <input type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className="w-full px-4 py-2.5 bg-surface border rounded-xl text-xs" required />
                 </div>
+              )}
+
+              {isRegisterMode && (
+                <p className="text-[11px] leading-relaxed text-on-surface-variant/80 bg-surface px-3 py-2.5 rounded-xl border border-surface-container-high">
+                  Registrandoti riceverai un’email da Supabase. La registrazione si completa solo dopo aver confermato quel messaggio: senza conferma non potrai entrare nell’Area personale.
+                </p>
               )}
 
               {!isRegisterMode && (

@@ -34,7 +34,7 @@ const FAQ_ITEMS = [
   },
   {
     question: 'Devo registrarmi?',
-    answer: 'Puoi esplorare il sito, ma per conservare i libri nella tua Libreria, i progressi di lettura e gli appunti ti serve un account. Accedi o registrati dall’Area personale.'
+    answer: 'Puoi esplorare il sito, ma per conservare i libri nella tua Libreria, i progressi di lettura e gli appunti ti serve un account. In registrazione, Supabase invia un’email di conferma: solo dopo averla aperta e confermata l’account è attivo e puoi accedere dall’Area personale.'
   },
   {
     question: 'Che cosa posso chiedere a Rù?',

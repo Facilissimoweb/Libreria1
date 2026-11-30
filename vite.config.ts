@@ -5,10 +5,12 @@ import {defineConfig, loadEnv} from 'vite';
 import chatHandler from './api/chat';
 import gutenbergHandler from './api/gutenberg';
 import liberliberHandler from './api/liberliber';
+import moviesHandler from './api/movies';
 
 export default defineConfig(({mode}) => {
   const env = loadEnv(mode, process.cwd(), '');
   if (env.GEMINI_API_KEY) process.env.GEMINI_API_KEY = env.GEMINI_API_KEY;
+  if (env.TMDB_API_KEY) process.env.TMDB_API_KEY = env.TMDB_API_KEY;
 
   return {
     plugins: [
@@ -35,6 +37,14 @@ export default defineConfig(({mode}) => {
         configureServer(server) {
           server.middlewares.use('/api/liberliber', (request, response, next) => {
             liberliberHandler(request, response).catch(next);
+          });
+        },
+      },
+      {
+        name: 'movies-api-dev',
+        configureServer(server) {
+          server.middlewares.use('/api/movies', (request, response, next) => {
+            moviesHandler(request, response).catch(next);
           });
         },
       },
