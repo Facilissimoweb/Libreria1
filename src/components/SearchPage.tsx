@@ -464,7 +464,7 @@ export default function SearchPage({ books, onNavigateToLibrary }: SearchPagePro
       <div className="space-y-4 text-center md:text-left pt-6 md:pt-10">
         <h1 className="font-serif text-3xl md:text-4xl text-on-surface font-semibold">Esplora la Galleria</h1>
         <p className="font-sans text-sm text-on-surface-variant/70">
-          Libri nei cataloghi, oppure film e documentari con trama, regia e piattaforme di visione in Italia.
+          Libri nei cataloghi, oppure film e documentari con trama, regia, piattaforme in Italia e all’estero, YouTube e Internet Archive.
         </p>
         <div className="inline-flex rounded-full border border-surface-container-high bg-white p-1 gap-1">
           <button
@@ -529,7 +529,7 @@ export default function SearchPage({ books, onNavigateToLibrary }: SearchPagePro
                   </button>
                 </div>
                 <p className="text-[10px] leading-relaxed text-on-surface-variant">
-                  Schede via TMDB (italiano): locandina, trama, regia e dove guardarlo in Italia (Netflix, Prime, RaiPlay…).
+                  Schede TMDB: locandina, trama, regia, piattaforme in Italia e all’estero, trailer YouTube e link a Internet Archive.
                 </p>
               </div>
             ) : (
@@ -1335,30 +1335,48 @@ export default function SearchPage({ books, onNavigateToLibrary }: SearchPagePro
                 <div className="border-t border-surface-container-high pt-5 space-y-3">
                   <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-on-surface-variant/70">
                     <Clapperboard className="w-3.5 h-3.5" />
-                    Dove vederlo in Italia
+                    Dove vederlo (Italia e estero)
                   </div>
                   {(() => {
-                    const streaming = selectedCinema.providers.flatrate;
-                    const rent = selectedCinema.providers.rent;
-                    const buy = selectedCinema.providers.buy;
-                    const hasAny = streaming.length + rent.length + buy.length > 0;
-                    if (!hasAny) {
+                    const regions =
+                      selectedCinema.providersByRegion
+                      && selectedCinema.providersByRegion.length > 0
+                        ? selectedCinema.providersByRegion
+                        : [
+                            {
+                              country: 'IT',
+                              label: 'Italia',
+                              flatrate: selectedCinema.providers.flatrate,
+                              rent: selectedCinema.providers.rent,
+                              buy: selectedCinema.providers.buy,
+                              link: selectedCinema.providers.link,
+                            },
+                          ];
+                    const regionsWithOffers = regions.filter(
+                      (region) =>
+                        region.flatrate.length + region.rent.length + region.buy.length > 0
+                    );
+                    if (regionsWithOffers.length === 0) {
                       return (
                         <p className="font-sans text-sm text-on-surface-variant">
-                          Nessuna piattaforma italiana elencata al momento (i cataloghi cambiano spesso).
+                          Nessuna piattaforma elencata al momento (i cataloghi cambiano spesso). Prova YouTube o Internet Archive qui sotto.
                         </p>
                       );
                     }
-                    const renderGroup = (label: string, items: typeof streaming) =>
+                    const renderGroup = (
+                      regionCode: string,
+                      label: string,
+                      items: typeof selectedCinema.providers.flatrate
+                    ) =>
                       items.length > 0 ? (
-                        <div key={label} className="space-y-2">
+                        <div key={`${regionCode}-${label}`} className="space-y-2">
                           <p className="font-sans text-[10px] font-bold uppercase tracking-widest text-on-surface-variant/70">
                             {label}
                           </p>
                           <div className="flex flex-wrap gap-2">
                             {items.map((provider) => (
                               <span
-                                key={`${label}-${provider.id}-${provider.name}`}
+                                key={`${regionCode}-${label}-${provider.id}-${provider.name}`}
                                 className="inline-flex items-center gap-2 rounded-full border border-surface-container-high bg-white px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-on-surface-variant"
                               >
                                 {provider.logoUrl && (
@@ -1376,24 +1394,81 @@ export default function SearchPage({ books, onNavigateToLibrary }: SearchPagePro
                         </div>
                       ) : null;
                     return (
-                      <div className="space-y-4">
-                        {renderGroup('In streaming', streaming)}
-                        {renderGroup('Noleggio', rent)}
-                        {renderGroup('Acquisto', buy)}
-                        {selectedCinema.providers.link && (
-                          <a
-                            href={selectedCinema.providers.link}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-primary hover:underline cursor-pointer"
-                          >
-                            Maggiori dettagli su JustWatch <ExternalLink className="w-2.5 h-2.5" />
-                          </a>
-                        )}
+                      <div className="space-y-5">
+                        {regionsWithOffers.map((region) => (
+                          <div key={region.country} className="space-y-3">
+                            <p className="font-sans text-[11px] font-bold uppercase tracking-widest text-primary">
+                              {region.label}
+                            </p>
+                            {renderGroup(region.country, 'In streaming', region.flatrate)}
+                            {renderGroup(region.country, 'Noleggio', region.rent)}
+                            {renderGroup(region.country, 'Acquisto', region.buy)}
+                            {region.link && (
+                              <a
+                                href={region.link}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-widest text-primary hover:underline cursor-pointer"
+                              >
+                                JustWatch {region.label} <ExternalLink className="w-2.5 h-2.5" />
+                              </a>
+                            )}
+                          </div>
+                        ))}
                       </div>
                     );
                   })()}
                 </div>
+
+                {((selectedCinema.youtube && selectedCinema.youtube.length > 0)
+                  || (selectedCinema.externalLinks && selectedCinema.externalLinks.length > 0)) && (
+                  <div className="border-t border-surface-container-high pt-5 space-y-3">
+                    <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-on-surface-variant/70">
+                      <Film className="w-3.5 h-3.5" />
+                      YouTube e videoteche
+                    </div>
+                    {selectedCinema.youtube && selectedCinema.youtube.length > 0 && (
+                      <div className="flex flex-wrap gap-2">
+                        {selectedCinema.youtube.map((clip) => (
+                          <a
+                            key={clip.id}
+                            href={clip.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1.5 rounded-full border border-surface-container-high bg-white px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-on-surface-variant hover:border-primary hover:text-primary transition cursor-pointer"
+                          >
+                            {clip.type}: {clip.name}
+                            <ExternalLink className="w-2.5 h-2.5" />
+                          </a>
+                        ))}
+                      </div>
+                    )}
+                    {selectedCinema.externalLinks && selectedCinema.externalLinks.length > 0 && (
+                      <div className="space-y-2">
+                        {selectedCinema.externalLinks.map((link) => (
+                          <a
+                            key={link.id}
+                            href={link.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title={link.hint}
+                            className="flex items-start justify-between gap-3 rounded-xl border border-surface-container-high bg-white px-3 py-2.5 hover:border-primary transition cursor-pointer"
+                          >
+                            <span>
+                              <span className="block font-sans text-[11px] font-bold uppercase tracking-widest text-on-surface">
+                                {link.label}
+                              </span>
+                              <span className="block font-sans text-[11px] text-on-surface-variant/80 mt-0.5">
+                                {link.hint}
+                              </span>
+                            </span>
+                            <ExternalLink className="w-3.5 h-3.5 text-on-surface-variant/50 flex-shrink-0 mt-0.5" />
+                          </a>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
 
                 {(cinemaAttribution || selectedCinema.sample) && (
                   <p className="font-sans text-[10px] text-on-surface-variant/60 border-t border-surface-container-high pt-4">

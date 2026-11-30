@@ -39,11 +39,14 @@ export const getBuyLinks = (input: BuyLinkInput): BuyLink[] => {
   const encoded = encodeURIComponent(q);
   const hint = text ? (isbn ? 'Ricerca per titolo (ISBN noto)' : 'Ricerca per titolo') : 'Ricerca per ISBN';
 
+  // Spartacus route is /search/:query and the page title/results also read ?query=
+  const mondadoriUrl = `https://www.mondadoristore.it/search/${encoded}?query=${encoded}`;
+
   return [
     {
       id: 'mondadori',
       label: 'Mondadori Store',
-      url: `https://www.mondadoristore.it/search/?q=${encoded}`,
+      url: mondadoriUrl,
       hint,
     },
     {

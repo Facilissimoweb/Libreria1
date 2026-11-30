@@ -150,6 +150,40 @@ const SAMPLE_TITLES = [
 
 type Provider = { id: number; name: string; logoUrl: string | null };
 
+type RegionProviders = {
+  country: string;
+  label: string;
+  flatrate: Provider[];
+  rent: Provider[];
+  buy: Provider[];
+  link: string | null;
+};
+
+type YoutubeVideo = {
+  id: string;
+  name: string;
+  type: string;
+  official: boolean;
+  url: string;
+};
+
+type ExternalWatchLink = {
+  id: string;
+  label: string;
+  url: string;
+  hint: string;
+};
+
+/** Italy first, then major foreign catalogs (JustWatch via TMDB). */
+const WATCH_REGIONS: { code: string; label: string }[] = [
+  { code: 'IT', label: 'Italia' },
+  { code: 'US', label: 'USA' },
+  { code: 'GB', label: 'Regno Unito' },
+  { code: 'FR', label: 'Francia' },
+  { code: 'DE', label: 'Germania' },
+  { code: 'ES', label: 'Spagna' },
+];
+
 const mapProviders = (group: any[] | undefined): Provider[] => {
   if (!Array.isArray(group)) return [];
   return group.slice(0, 8).map((item) => ({
@@ -157,6 +191,51 @@ const mapProviders = (group: any[] | undefined): Provider[] => {
     name: String(item.provider_name || 'Piattaforma'),
     logoUrl: item.logo_path ? `${TMDB_IMG}${item.logo_path}` : null,
   }));
+};
+
+const emptyRegionProviders = (): RegionProviders[] =>
+  WATCH_REGIONS.map((region) => ({
+    country: region.code,
+    label: region.label,
+    flatrate: [],
+    rent: [],
+    buy: [],
+    link: null,
+  }));
+
+const buildExternalLinks = (
+  title: string,
+  year: string | null,
+  isDocumentary: boolean
+): ExternalWatchLink[] => {
+  const base = [title, year].filter(Boolean).join(' ');
+  const ytQuery = encodeURIComponent(
+    isDocumentary ? `${base} documentario` : `${base} film completo`
+  );
+  const ytTrailer = encodeURIComponent(`${base} trailer`);
+  const archiveQuery = encodeURIComponent(`${title}${year ? ` ${year}` : ''}`);
+  return [
+    {
+      id: 'youtube-search',
+      label: 'Cerca su YouTube',
+      url: `https://www.youtube.com/results?search_query=${ytQuery}`,
+      hint: isDocumentary
+        ? 'Documentari e film spesso disponibili legalmente su YouTube'
+        : 'Cerca il titolo su YouTube (trailer, clip o versioni libere)',
+    },
+    {
+      id: 'youtube-trailer',
+      label: 'Trailer su YouTube',
+      url: `https://www.youtube.com/results?search_query=${ytTrailer}`,
+      hint: 'Trailer e anteprime',
+    },
+    {
+      id: 'archive',
+      label: 'Internet Archive',
+      url: `https://archive.org/search?query=${archiveQuery}&and[]=mediatype%3A%22movies%22`,
+      hint: 'Videoteca pubblica: film e documentari di pubblico dominio o con licenza libera',
+    },
+  ];
 };
 
 const tmdbFetch = async (path: string, apiKey: string, params: Record<string, string> = {}) => {
@@ -186,18 +265,64 @@ const getCreditsDirectors = async (mediaType: 'movie' | 'tv', id: number, apiKey
   }
 };
 
-const getWatchProviders = async (mediaType: 'movie' | 'tv', id: number, apiKey: string) => {
+const getWatchProvidersByRegion = async (
+  mediaType: 'movie' | 'tv',
+  id: number,
+  apiKey: string
+): Promise<RegionProviders[]> => {
   try {
     const data = await tmdbFetch(`/${mediaType}/${id}/watch/providers`, apiKey);
-    const it = data?.results?.IT || {};
-    return {
-      flatrate: mapProviders(it.flatrate),
-      rent: mapProviders(it.rent),
-      buy: mapProviders(it.buy),
-      link: typeof it.link === 'string' ? it.link : null,
-    };
+    const results = data?.results || {};
+    return WATCH_REGIONS.map((region) => {
+      const entry = results[region.code] || {};
+      return {
+        country: region.code,
+        label: region.label,
+        flatrate: mapProviders(entry.flatrate),
+        rent: mapProviders(entry.rent),
+        buy: mapProviders(entry.buy),
+        link: typeof entry.link === 'string' ? entry.link : null,
+      };
+    }).filter(
+      (region) =>
+        region.flatrate.length + region.rent.length + region.buy.length > 0 || region.country === 'IT'
+    );
   } catch {
-    return { flatrate: [], rent: [], buy: [], link: null };
+    return emptyRegionProviders();
+  }
+};
+
+const getYoutubeVideos = async (
+  mediaType: 'movie' | 'tv',
+  id: number,
+  apiKey: string
+): Promise<YoutubeVideo[]> => {
+  try {
+    const data = await tmdbFetch(`/${mediaType}/${id}/videos`, apiKey);
+    const list = Array.isArray(data.results) ? data.results : [];
+    const youtube = list.filter(
+      (clip: any) =>
+        clip.site === 'YouTube'
+        && typeof clip.key === 'string'
+        && ['Trailer', 'Teaser', 'Clip', 'Featurette', 'Documentary'].includes(String(clip.type))
+    );
+    // Prefer Italian / official trailers, then others
+    youtube.sort((a: any, b: any) => {
+      const score = (clip: any) =>
+        (clip.official ? 4 : 0)
+        + (String(clip.type) === 'Trailer' ? 2 : 0)
+        + (String(clip.iso_639_1) === 'it' ? 1 : 0);
+      return score(b) - score(a);
+    });
+    return youtube.slice(0, 4).map((clip: any) => ({
+      id: String(clip.key),
+      name: String(clip.name || clip.type || 'Video'),
+      type: String(clip.type || 'Video'),
+      official: Boolean(clip.official),
+      url: `https://www.youtube.com/watch?v=${clip.key}`,
+    }));
+  } catch {
+    return [];
   }
 };
 
@@ -207,10 +332,23 @@ const enrichResult = async (item: any, apiKey: string, genreMap: Map<number, str
   const title = mediaType === 'tv' ? item.name || item.original_name : item.title || item.original_title;
   const yearSource = mediaType === 'tv' ? item.first_air_date : item.release_date;
   const genreIds: number[] = Array.isArray(item.genre_ids) ? item.genre_ids : [];
-  const [directors, providers] = await Promise.all([
+  const genres = genreIds.map((gid) => genreMap.get(gid)).filter(Boolean) as string[];
+  const year = yearSource ? String(yearSource).slice(0, 4) : null;
+  const isDocumentary = genreIds.includes(DOC_GENRE_ID)
+    || genres.some((g) => g.toLowerCase().includes('document'));
+
+  const [directors, providersByRegion, youtube] = await Promise.all([
     getCreditsDirectors(mediaType, id, apiKey),
-    getWatchProviders(mediaType, id, apiKey),
+    getWatchProvidersByRegion(mediaType, id, apiKey),
+    getYoutubeVideos(mediaType, id, apiKey),
   ]);
+
+  const italy = providersByRegion.find((region) => region.country === 'IT') || {
+    flatrate: [],
+    rent: [],
+    buy: [],
+    link: null,
+  };
 
   return {
     id: `${mediaType}-${id}`,
@@ -219,12 +357,20 @@ const enrichResult = async (item: any, apiKey: string, genreMap: Map<number, str
     title: String(title || 'Senza titolo'),
     originalTitle: String(item.original_title || item.original_name || title || ''),
     overview: String(item.overview || 'Nessuna trama disponibile in italiano.'),
-    year: yearSource ? String(yearSource).slice(0, 4) : null,
+    year,
     posterUrl: item.poster_path ? `${TMDB_IMG}${item.poster_path}` : null,
-    genres: genreIds.map((gid) => genreMap.get(gid)).filter(Boolean) as string[],
+    genres,
     directors,
     rating: typeof item.vote_average === 'number' ? Number(item.vote_average.toFixed(1)) : null,
-    providers,
+    providers: {
+      flatrate: italy.flatrate,
+      rent: italy.rent,
+      buy: italy.buy,
+      link: italy.link,
+    },
+    providersByRegion,
+    youtube,
+    externalLinks: buildExternalLinks(String(title || ''), year, isDocumentary),
     sample: false,
   };
 };
@@ -263,8 +409,36 @@ export default async function handler(request: IncomingMessage, response: Server
       );
       if (results.length === 0) results = SAMPLE_TITLES.slice(0, 2);
     }
+    const enrichedSamples = results.map((item) => {
+      const isDocumentary = item.genres.some(
+        (g) => g.toLowerCase().includes('document') || g.toLowerCase().includes('storia')
+      );
+      return {
+        ...item,
+        providersByRegion: [
+          {
+            country: 'IT',
+            label: 'Italia',
+            flatrate: item.providers.flatrate,
+            rent: item.providers.rent,
+            buy: item.providers.buy,
+            link: null,
+          },
+          {
+            country: 'US',
+            label: 'USA',
+            flatrate: item.providers.flatrate.slice(0, 1),
+            rent: item.providers.rent,
+            buy: item.providers.buy,
+            link: null,
+          },
+        ],
+        youtube: [],
+        externalLinks: buildExternalLinks(item.title, item.year, isDocumentary),
+      };
+    });
     return sendJson(response, 200, {
-      results,
+      results: enrichedSamples,
       source: 'sample',
       attribution: 'Dati di esempio. Collega il segreto TMDB_API_KEY per la ricerca reale (TMDB).',
     });

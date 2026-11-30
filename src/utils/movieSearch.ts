@@ -6,6 +6,30 @@ export interface WatchProvider {
   logoUrl: string | null;
 }
 
+export interface RegionProviders {
+  country: string;
+  label: string;
+  flatrate: WatchProvider[];
+  rent: WatchProvider[];
+  buy: WatchProvider[];
+  link?: string | null;
+}
+
+export interface YoutubeVideo {
+  id: string;
+  name: string;
+  type: string;
+  official: boolean;
+  url: string;
+}
+
+export interface ExternalWatchLink {
+  id: string;
+  label: string;
+  url: string;
+  hint: string;
+}
+
 export interface CinemaTitle {
   id: string;
   tmdbId?: number;
@@ -18,12 +42,16 @@ export interface CinemaTitle {
   genres: string[];
   directors: string[];
   rating: number | null;
+  /** @deprecated prefer providersByRegion; kept for card previews */
   providers: {
     flatrate: WatchProvider[];
     rent: WatchProvider[];
     buy: WatchProvider[];
     link?: string | null;
   };
+  providersByRegion?: RegionProviders[];
+  youtube?: YoutubeVideo[];
+  externalLinks?: ExternalWatchLink[];
   sample?: boolean;
 }
 

@@ -27,7 +27,7 @@ In Vercel, configura `GEMINI_API_KEY` e `TMDB_API_KEY` in Environment Variables 
 
 ### Cinema (TMDB)
 
-In Ricerca → **Cinema** puoi cercare film e documentari in italiano (locandine, trama, regia, genere) e vedere dove sono disponibili in streaming/noleggio/acquisto in Italia. I dati arrivano da [TMDB](https://www.themoviedb.org/) (language=it-IT + `/watch/providers` filtrato su IT): una sola API copre schede e piattaforme, senza bisogno di Watchmode. Senza `TMDB_API_KEY` l’app mostra titoli di esempio.
+In Ricerca → **Cinema** puoi cercare film e documentari in italiano (locandine, trama, regia, genere) e vedere dove sono disponibili in streaming/noleggio/acquisto in Italia e all’estero (USA, UK, Francia, Germania, Spagna via JustWatch/TMDB). Ogni scheda include trailer YouTube (da TMDB) e link a ricerca YouTube / Internet Archive. Senza `TMDB_API_KEY` l’app mostra titoli di esempio.
 
 ## Configurazione Supabase
 
