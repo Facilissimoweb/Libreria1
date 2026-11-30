@@ -279,22 +279,92 @@ const getPage = async (id: number): Promise<LiberLiberPage | null> => {
   return data as LiberLiberPage;
 };
 
+const isLiberLiberPdfUrl = (url: URL) =>
+  url.protocol === 'https:'
+  && url.hostname === 'www.liberliber.eu'
+  && url.pathname.toLowerCase().endsWith('.pdf');
+
 const findPdfUrl = (html: string) => {
   for (const link of getLinks(html)) {
     try {
       const url = new URL(link.href, LIBERLIBER_DOWNLOAD_ORIGIN);
-      if (
-        url.protocol === 'https:'
-        && url.hostname === 'www.liberliber.eu'
-        && url.pathname.toLowerCase().endsWith('.pdf')
-      ) {
-        return url;
+      if (isLiberLiberPdfUrl(url)) return url;
+
+      // Gateway: /etext/openalexandria/download.php?path=https://www.liberliber.eu/...pdf
+      const nested = url.searchParams.get('path');
+      if (nested) {
+        const nestedUrl = new URL(nested);
+        if (isLiberLiberPdfUrl(nestedUrl)) return nestedUrl;
       }
     } catch {
       continue;
     }
   }
   return null;
+};
+
+/** Pull a direct liberliber.eu PDF URL from HTML or reader-proxy text. */
+const extractPdfUrlFromText = (text: string): URL | null => {
+  const fromHtml = findPdfUrl(text);
+  if (fromHtml) return fromHtml;
+
+  const pathParam = text.match(
+    /path=(https?:\/\/www\.liberliber\.eu\/[^\s"'<>\\]+?\.pdf)/i
+  );
+  if (pathParam) {
+    try {
+      return new URL(pathParam[1]);
+    } catch {
+      /* continue */
+    }
+  }
+
+  const direct = text.match(/https?:\/\/www\.liberliber\.eu\/[^\s"'<>\\]+?\.pdf/i);
+  if (direct) {
+    try {
+      return new URL(direct[0]);
+    } catch {
+      return null;
+    }
+  }
+  return null;
+};
+
+/**
+ * liberliber.it/opere/download is Cloudflare-blocked from Vercel.
+ * Resolve the real www.liberliber.eu PDF URL (that host serves files without the challenge).
+ */
+const resolvePdfUrl = async (downloadUrl: string): Promise<URL | null> => {
+  const parsed = new URL(downloadUrl);
+  if (isLiberLiberPdfUrl(parsed)) return parsed;
+
+  const tryParseBody = async (upstream: Response) => {
+    const contentType = upstream.headers.get('content-type') || '';
+    if (!upstream.ok) return null;
+    if (contentType.includes('application/pdf')) return parsed;
+    const text = await readTextWithLimit(upstream, MAX_PAGE_BYTES);
+    if (text.includes('Just a moment')) return null;
+    return extractPdfUrlFromText(text);
+  };
+
+  try {
+    const upstream = await fetch(parsed, {
+      headers: { 'User-Agent': USER_AGENT, Accept: 'text/html,*/*' },
+      redirect: 'follow',
+    });
+    const found = await tryParseBody(upstream);
+    if (found) return found;
+  } catch {
+    /* fall through to proxy */
+  }
+
+  const proxy = await fetch(`https://r.jina.ai/${downloadUrl}`, {
+    headers: { 'User-Agent': USER_AGENT, Accept: 'text/plain' },
+  });
+  if (!proxy.ok) {
+    throw new Error(`Link PDF Liber Liber non disponibile (HTTP ${proxy.status}).`);
+  }
+  return extractPdfUrlFromText(await readTextWithLimit(proxy, MAX_PAGE_BYTES));
 };
 
 const downloadPdf = async (url: URL) => {
@@ -406,21 +476,7 @@ export default async function handler(request: IncomingMessage, response: Server
         return sendJson(response, 404, { error: 'Liber Liber non offre un PDF scaricabile per quest’opera.' });
       }
 
-      const downloadPage = new URL(downloadUrl);
-      let pdfUrl: URL | null;
-      if (downloadPage.hostname === 'www.liberliber.eu') {
-        pdfUrl = downloadPage;
-      } else {
-        const upstream = await fetch(downloadPage, {
-          headers: { 'User-Agent': USER_AGENT },
-          redirect: 'error'
-        });
-        if (!upstream.ok) {
-          return sendJson(response, 502, { error: `Link PDF Liber Liber non disponibile (HTTP ${upstream.status}).` });
-        }
-        pdfUrl = findPdfUrl(await readTextWithLimit(upstream, MAX_PAGE_BYTES));
-      }
-
+      const pdfUrl = await resolvePdfUrl(downloadUrl);
       if (!pdfUrl) {
         return sendJson(response, 404, { error: 'Liber Liber non ha restituito un collegamento PDF valido.' });
       }
