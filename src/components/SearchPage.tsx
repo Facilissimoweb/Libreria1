@@ -632,12 +632,19 @@ export default function SearchPage({ books, onNavigateToLibrary }: SearchPagePro
                                 alt={title.title}
                                 loading="lazy"
                                 className="home-cover w-full h-full object-cover rounded-sm book-shadow"
+                                onError={(event) => {
+                                  event.currentTarget.style.display = 'none';
+                                  const fallback = event.currentTarget.nextElementSibling;
+                                  if (fallback instanceof HTMLElement) fallback.hidden = false;
+                                }}
                               />
-                            ) : (
-                              <div className="w-full h-full rounded-sm bg-surface-container flex items-center justify-center book-shadow">
-                                <Clapperboard className="w-8 h-8 text-on-surface-variant/40" />
-                              </div>
-                            )}
+                            ) : null}
+                            <div
+                              hidden={Boolean(title.posterUrl)}
+                              className="w-full h-full rounded-sm bg-surface-container flex items-center justify-center book-shadow"
+                            >
+                              <Clapperboard className="w-8 h-8 text-on-surface-variant/40" />
+                            </div>
                           </div>
                           <div className="w-full space-y-1.5 text-center">
                             <p className="font-sans text-[10px] uppercase tracking-widest text-on-surface-variant/70">
@@ -1386,16 +1393,12 @@ export default function SearchPage({ books, onNavigateToLibrary }: SearchPagePro
                       </div>
                     );
                   })()}
-                  {selectedCinema.sample && (
-                    <p className="font-sans text-[10px] text-on-surface-variant/70 pt-1">
-                      Dati di esempio. Collega TMDB_API_KEY per risultati e piattaforme aggiornati.
-                    </p>
-                  )}
                 </div>
 
-                {cinemaAttribution && (
+                {(cinemaAttribution || selectedCinema.sample) && (
                   <p className="font-sans text-[10px] text-on-surface-variant/60 border-t border-surface-container-high pt-4">
-                    {cinemaAttribution}
+                    {cinemaAttribution
+                      || 'Dati di esempio. Collega TMDB_API_KEY per risultati e piattaforme aggiornati.'}
                   </p>
                 )}
               </div>
