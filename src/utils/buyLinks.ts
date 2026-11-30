@@ -39,8 +39,9 @@ export const getBuyLinks = (input: BuyLinkInput): BuyLink[] => {
   const encoded = encodeURIComponent(q);
   const hint = text ? (isbn ? 'Ricerca per titolo (ISBN noto)' : 'Ricerca per titolo') : 'Ricerca per ISBN';
 
-  // Spartacus route is /search/:query and the page title/results also read ?query=
-  const mondadoriUrl = `https://www.mondadoristore.it/search/${encoded}?query=${encoded}`;
+  // New Mondadori Spartacus storefront reads the search term from ?query=
+  // (path-only /search/:query shows "undefined" / 0 results in the browser).
+  const mondadoriUrl = `https://www.mondadoristore.it/search?query=${encoded}`;
 
   return [
     {
