@@ -239,15 +239,44 @@ const getPageBook = (page: LiberLiberPage): PageBook | null => {
   };
 };
 
+/**
+ * Liber Liber sits behind Cloudflare. When the direct WP JSON call is challenged,
+ * fall back to a plain-text reader proxy and extract the JSON payload.
+ */
+const fetchLiberLiberJson = async (targetUrl: string): Promise<{ status: number; data: unknown }> => {
+  const headers = { 'User-Agent': USER_AGENT, Accept: 'application/json' };
+  const direct = await fetch(targetUrl, { headers });
+  const contentType = direct.headers.get('content-type') || '';
+  if (direct.ok && contentType.includes('application/json')) {
+    return {
+      status: direct.status,
+      data: JSON.parse(await readTextWithLimit(direct, MAX_PAGE_BYTES)),
+    };
+  }
+  if (direct.status === 404) {
+    return { status: 404, data: null };
+  }
+
+  const proxy = await fetch(`https://r.jina.ai/${targetUrl}`, {
+    headers: { 'User-Agent': USER_AGENT, Accept: 'text/plain' },
+  });
+  if (!proxy.ok) {
+    throw new Error(`Liber Liber non raggiungibile (HTTP ${direct.status}/${proxy.status}).`);
+  }
+  const text = await readTextWithLimit(proxy, MAX_PAGE_BYTES);
+  const jsonMatch = text.match(/(\[[\s\S]*\]|\{[\s\S]*\})/);
+  if (!jsonMatch) {
+    throw new Error('Liber Liber non ha restituito JSON leggibile tramite il canale di riserva.');
+  }
+  return { status: 200, data: JSON.parse(jsonMatch[1]) };
+};
+
 const getPage = async (id: number): Promise<LiberLiberPage | null> => {
   const url = new URL(`/wp-json/wp/v2/pages/${id}`, LIBERLIBER_ORIGIN);
   url.searchParams.set('_fields', 'id,title,link,content,excerpt');
-  const upstream = await fetch(url, { headers: { 'User-Agent': USER_AGENT } });
-  if (upstream.status === 404) return null;
-  if (!upstream.ok) {
-    throw new Error(`Metadati Liber Liber non disponibili (HTTP ${upstream.status}).`);
-  }
-  return JSON.parse(await readTextWithLimit(upstream, MAX_PAGE_BYTES)) as LiberLiberPage;
+  const { status, data } = await fetchLiberLiberJson(url.toString());
+  if (status === 404 || data === null) return null;
+  return data as LiberLiberPage;
 };
 
 const findPdfUrl = (html: string) => {
@@ -312,29 +341,18 @@ const searchBooks = async (query: string) => {
   searchUrl.searchParams.set('subtype', 'page');
   searchUrl.searchParams.set('_fields', 'id,title,url,subtype');
 
-  const upstream = await fetch(searchUrl, {
-    headers: {
-      'User-Agent': USER_AGENT,
-      Accept: 'application/json',
-    },
-  });
-  const contentType = upstream.headers.get('content-type') || '';
-  // Cloudflare often challenges Vercel IPs with HTML 403 — treat as empty catalog.
-  if (!upstream.ok || !contentType.includes('application/json')) {
-    return [];
-  }
-  const results: unknown = JSON.parse(await readTextWithLimit(upstream, MAX_PAGE_BYTES));
-  if (!Array.isArray(results)) {
+  const { data } = await fetchLiberLiberJson(searchUrl.toString());
+  if (!Array.isArray(data)) {
     throw new Error('Liber Liber ha restituito risultati di ricerca non validi.');
   }
-  const searchResults = results.filter(isSearchResult);
-  if (searchResults.length !== results.length) {
+  const searchResults = data.filter(isSearchResult);
+  if (searchResults.length !== data.length) {
     throw new Error('Liber Liber ha restituito risultati di ricerca non validi.');
   }
   const books: PageBook[] = [];
 
   for (let index = 0; index < searchResults.length; index += 4) {
-    const batch = await Promise.all(searchResults.slice(index, index + 4).map(async result => {
+    const batch = await Promise.all(searchResults.slice(index, index + 4).map(async (result) => {
       const page = await getPage(result.id);
       return page ? getPageBook(page) : null;
     }));
