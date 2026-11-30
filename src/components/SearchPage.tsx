@@ -531,8 +531,8 @@ export default function SearchPage({ books, onNavigateToLibrary }: SearchPagePro
           )}
 
           {displayResults.length > 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-              {displayResults.map((book) => {
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 md:gap-7">
+              {displayResults.map((book, index) => {
                 const external =
                   'source' in book && typeof (book as ExternalBook).source === 'string'
                     ? (book as ExternalBook)
@@ -540,11 +540,16 @@ export default function SearchPage({ books, onNavigateToLibrary }: SearchPagePro
                 const title = book.title;
                 const author = book.author;
                 const statusLabel = !external ? (book as Book).status : null;
+                const tiltClass = index % 2 === 0 ? 'home-cover-tilt--left' : 'home-cover-tilt--right';
                 return (
                   <motion.button
                     layout
                     type="button"
                     key={`${external ? external.source : 'gallery'}-${book.id}`}
+                    initial={{ opacity: 0, y: 16 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true, margin: '-40px' }}
+                    transition={{ delay: Math.min(index, 8) * 0.05, duration: 0.45 }}
                     onClick={() => {
                       if (external) {
                         openExternal(external);
@@ -552,59 +557,64 @@ export default function SearchPage({ books, onNavigateToLibrary }: SearchPagePro
                         openSuggestion(book as Book);
                       }
                     }}
-                    className={`bg-white rounded-xl overflow-hidden shadow-sm hover:shadow-md border cursor-pointer group flex flex-col h-full text-left transform transition-transform hover:-translate-y-1 duration-300 ${
-                      isBookInLibrary(title, author)
-                        ? 'border-primary/30 ring-1 ring-primary/10'
-                        : 'border-surface-container-high/40'
-                    }`}
+                    className="home-book-card group cursor-pointer text-left border-0 p-0"
                   >
-                    <div className="aspect-[4/5] bg-surface overflow-hidden relative">
-                      <img
-                        src={book.coverUrl}
-                        alt={title}
-                        className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-500"
-                      />
-                      <div className="absolute top-3 left-3 flex flex-col gap-1.5">
-                        <span className="px-2.5 py-0.5 bg-surface/90 text-primary font-sans font-semibold text-[9px] tracking-wider uppercase rounded-full shadow-sm">
-                          {book.category}
-                        </span>
-                        {statusLabel && (
-                          <span className="px-2 py-0.5 bg-primary text-white font-sans font-bold text-[8px] tracking-widest uppercase rounded-full shadow-sm">
-                            {statusLabel}
-                          </span>
-                        )}
-                        {external?.source && (
-                          <span className="px-2 py-0.5 bg-secondary text-white font-sans font-bold text-[8px] tracking-widest uppercase rounded-full shadow-sm flex items-center gap-1">
-                            <Globe className="w-2 h-2" /> {external.source}
-                          </span>
-                        )}
-                        {external?.downloadSource && (
-                          <span className="px-2 py-0.5 bg-emerald-700 text-white font-sans font-bold text-[8px] tracking-widest uppercase rounded-full shadow-sm">
-                            TESTO INTEGRALE
-                          </span>
-                        )}
-                        {(book as Book).extraLabel && !external && (
-                          <span className="px-2 py-0.5 bg-secondary text-white font-sans font-bold text-[8px] tracking-widest uppercase rounded-full shadow-sm flex items-center gap-1">
-                            <Sparkles className="w-2 h-2" /> {(book as Book).extraLabel}
-                          </span>
-                        )}
-                        {isBookInLibrary(title, author) && (
-                          <span className="px-2 py-0.5 bg-green-500 text-white font-sans font-bold text-[8px] tracking-widest uppercase rounded-full shadow-sm flex items-center gap-1">
-                            <CheckSquare className="w-2 h-2" /> In libreria
-                          </span>
-                        )}
+                    <div
+                      className={`home-shelf-card h-full flex flex-col items-center px-5 pt-7 pb-6 md:px-6 md:pt-8 md:pb-7 ${
+                        isBookInLibrary(title, author) ? 'ring-1 ring-primary/20' : ''
+                      }`}
+                    >
+                      <div className={`home-cover-tilt ${tiltClass} mb-5`}>
+                        <img
+                          src={book.coverUrl}
+                          alt={title}
+                          width={400}
+                          height={600}
+                          loading="lazy"
+                          decoding="async"
+                          className="home-cover w-full h-full object-cover rounded-sm book-shadow"
+                        />
                       </div>
-                    </div>
-                    <div className="p-4 flex-1 flex flex-col justify-between space-y-3">
-                      <div className="space-y-1">
-                        <h3 className="font-sans font-semibold text-sm text-on-surface group-hover:text-primary transition-colors line-clamp-1">
+
+                      <div className="w-full space-y-2 text-center">
+                        <div className="flex flex-wrap items-center justify-center gap-1.5">
+                          <span className="px-2 py-0.5 bg-white/90 text-primary font-sans font-semibold text-[9px] tracking-wider uppercase rounded-full border border-surface-container-high">
+                            {book.category}
+                          </span>
+                          {statusLabel && (
+                            <span className="px-2 py-0.5 bg-primary text-white font-sans font-bold text-[8px] tracking-widest uppercase rounded-full">
+                              {statusLabel}
+                            </span>
+                          )}
+                          {external?.source && (
+                            <span className="px-2 py-0.5 bg-secondary text-white font-sans font-bold text-[8px] tracking-widest uppercase rounded-full inline-flex items-center gap-1">
+                              <Globe className="w-2 h-2" /> {external.source}
+                            </span>
+                          )}
+                          {external?.downloadSource && (
+                            <span className="px-2 py-0.5 bg-emerald-700 text-white font-sans font-bold text-[8px] tracking-widest uppercase rounded-full">
+                              Testo
+                            </span>
+                          )}
+                          {(book as Book).extraLabel && !external && (
+                            <span className="px-2 py-0.5 bg-secondary text-white font-sans font-bold text-[8px] tracking-widest uppercase rounded-full inline-flex items-center gap-1">
+                              <Sparkles className="w-2 h-2" /> {(book as Book).extraLabel}
+                            </span>
+                          )}
+                          {isBookInLibrary(title, author) && (
+                            <span className="px-2 py-0.5 bg-green-600 text-white font-sans font-bold text-[8px] tracking-widest uppercase rounded-full inline-flex items-center gap-1">
+                              <CheckSquare className="w-2 h-2" /> In libreria
+                            </span>
+                          )}
+                        </div>
+                        <h3 className="font-serif text-lg md:text-xl text-on-surface leading-snug group-hover:text-secondary transition-colors">
                           {title}
                         </h3>
-                        <p className="font-sans text-xs text-on-surface-variant/80 italic">di {author}</p>
+                        <p className="font-sans text-sm text-on-surface-variant/70 italic">di {author}</p>
+                        <p className="font-sans text-xs text-on-surface-variant/65 line-clamp-2 leading-relaxed px-1">
+                          {book.description}
+                        </p>
                       </div>
-                      <p className="font-sans text-xs text-on-surface-variant/70 line-clamp-2 leading-relaxed">
-                        {book.description}
-                      </p>
                     </div>
                   </motion.button>
                 );
@@ -696,27 +706,40 @@ export default function SearchPage({ books, onNavigateToLibrary }: SearchPagePro
                   {selectedMood ? selectedMood.label : 'La tua descrizione'} · {moodBooks.length} letture
                 </p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {moodBooks.map((book) => (
-                    <button
-                      key={`mood-${book.id}`}
-                      type="button"
-                      onClick={() => openSuggestion(book)}
-                      className="bg-white rounded-2xl border border-surface-container-high p-4 flex gap-4 text-left hover:border-secondary/40 transition cursor-pointer"
-                    >
-                      <img
-                        src={book.coverUrl}
-                        alt={book.title}
-                        className="w-16 aspect-[2/3] object-cover rounded-md shadow-sm flex-shrink-0"
-                      />
-                      <div className="min-w-0 space-y-1.5">
-                        <h3 className="font-serif text-base text-on-surface leading-snug">{book.title}</h3>
-                        <p className="font-sans text-xs text-on-surface-variant/70 italic">di {book.author}</p>
-                        <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-widest text-secondary">
-                          Apri scheda <ArrowRight className="w-3 h-3" />
-                        </span>
-                      </div>
-                    </button>
-                  ))}
+                  {moodBooks.map((book, index) => {
+                    const tiltClass = index % 2 === 0 ? 'home-cover-tilt--left' : 'home-cover-tilt--right';
+                    return (
+                      <button
+                        key={`mood-${book.id}`}
+                        type="button"
+                        onClick={() => openSuggestion(book)}
+                        className="home-book-card group cursor-pointer text-left border-0 p-0"
+                      >
+                        <div className="home-shelf-card h-full flex flex-col items-center px-4 pt-6 pb-5">
+                          <div className={`home-cover-tilt ${tiltClass} mb-4`}>
+                            <img
+                              src={book.coverUrl}
+                              alt={book.title}
+                              width={400}
+                              height={600}
+                              loading="lazy"
+                              decoding="async"
+                              className="home-cover w-full h-full object-cover rounded-sm book-shadow"
+                            />
+                          </div>
+                          <div className="w-full space-y-1.5 text-center">
+                            <h3 className="font-serif text-base text-on-surface leading-snug group-hover:text-secondary transition-colors">
+                              {book.title}
+                            </h3>
+                            <p className="font-sans text-xs text-on-surface-variant/70 italic">di {book.author}</p>
+                            <span className="inline-flex items-center justify-center gap-1 text-[10px] font-bold uppercase tracking-widest text-secondary">
+                              Apri scheda <ArrowRight className="w-3 h-3" />
+                            </span>
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
                 {onNavigateToLibrary && (
                   <button
