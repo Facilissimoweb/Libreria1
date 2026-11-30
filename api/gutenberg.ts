@@ -70,14 +70,28 @@ export default async function handler(request: IncomingMessage, response: Server
     }
 
     try {
-      const upstream = await fetch(`https://gutendex.com/books/?search=${encodeURIComponent(query)}`, { headers });
-      if (!upstream.ok) {
-        return sendJson(response, 502, { error: `Gutendex non disponibile (HTTP ${upstream.status}).` });
+      const upstream = await fetch(`https://gutendex.com/books/?search=${encodeURIComponent(query)}`, {
+        headers: {
+          ...headers,
+          Accept: 'application/json',
+        },
+      });
+      const contentType = upstream.headers.get('content-type') || '';
+      // Cloudflare often challenges Vercel IPs with HTML 403 — degrade to empty results
+      // so the UI can keep using Open Library / Google Books / buy links.
+      if (!upstream.ok || !contentType.includes('application/json')) {
+        response.setHeader('Cache-Control', 'public, max-age=60');
+        return sendJson(response, 200, {
+          count: 0,
+          results: [],
+          unavailable: true,
+          reason: upstream.ok ? 'invalid_content_type' : `upstream_http_${upstream.status}`,
+        });
       }
 
       const data = await upstream.json();
       if (!Array.isArray(data.results)) {
-        return sendJson(response, 502, { error: 'Gutendex ha restituito una risposta non valida.' });
+        return sendJson(response, 200, { count: 0, results: [], unavailable: true, reason: 'invalid_payload' });
       }
 
       response.setHeader('Cache-Control', 'public, max-age=300');
@@ -85,7 +99,7 @@ export default async function handler(request: IncomingMessage, response: Server
       return response.end(JSON.stringify(data));
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Errore durante la ricerca su Gutendex.';
-      return sendJson(response, 502, { error: message });
+      return sendJson(response, 200, { count: 0, results: [], unavailable: true, reason: message });
     }
   }
 

@@ -139,10 +139,9 @@ export const BookSearchService = {
 
     try {
       const response = await fetch(`/api/gutenberg?search=${encodeURIComponent(query)}`);
-      if (!response.ok) {
-        throw new Error(`Ricerca Project Gutenberg non riuscita (HTTP ${response.status}).`);
-      }
+      if (!response.ok) return [];
       const data = await response.json();
+      if (!Array.isArray(data?.results)) return [];
 
       return data.results.slice(0, 10).map((book: any) => {
         const authors = Array.isArray(book.authors) ? book.authors : [];
@@ -168,8 +167,8 @@ export const BookSearchService = {
             : undefined
         };
       });
-    } catch (error) {
-      throw error;
+    } catch {
+      return [];
     }
   },
 
@@ -209,50 +208,50 @@ export const BookSearchService = {
         })
         .filter((book: ExternalBook | null): book is ExternalBook => book !== null)
         .slice(0, 8);
-    } catch (error) {
-      throw error;
+    } catch {
+      return [];
     }
   },
 
   searchLiberLiber: async (query: string): Promise<ExternalBook[]> => {
     if (!query || query.length < 3) return [];
 
-    const response = await fetch(`/api/liberliber?search=${encodeURIComponent(query)}`);
-    const data = await response.json() as {
-      error?: string;
-      results?: Array<{
-        id: number;
-        title: string;
-        author: string;
-        url: string;
-        description: string;
-        license: string;
-        licenseUrl: string;
-      }>;
-    };
-    if (!response.ok) {
-      throw new Error(data.error || `Ricerca Liber Liber non riuscita (HTTP ${response.status}).`);
-    }
+    try {
+      const response = await fetch(`/api/liberliber?search=${encodeURIComponent(query)}`);
+      if (!response.ok) return [];
+      const data = await response.json() as {
+        error?: string;
+        results?: Array<{
+          id: number;
+          title: string;
+          author: string;
+          url: string;
+          description: string;
+          license: string;
+          licenseUrl: string;
+        }>;
+      };
 
-    if (!Array.isArray(data.results)) {
-      throw new Error('Liber Liber ha restituito risultati di ricerca non validi.');
-    }
+      if (!Array.isArray(data.results)) return [];
 
-    return data.results.map(book => ({
-      id: `ll-${book.id}`,
-      title: book.title,
-      author: book.author,
-      coverUrl: FALLBACK_COVER,
-      category: 'Classici',
-      description: book.description,
-      source: 'LiberLiber' as const,
-      externalUrl: book.url,
-      downloadSource: {
-        provider: 'LiberLiber' as const,
-        license: book.license,
-        licenseUrl: book.licenseUrl
-      }
-    }));
+      return data.results.map((book) => ({
+        id: `ll-${book.id}`,
+        title: book.title,
+        author: book.author,
+        coverUrl: FALLBACK_COVER,
+        category: 'Classici' as const,
+        description: book.description,
+        source: 'LiberLiber' as const,
+        externalUrl: book.url,
+        downloadSource: {
+          provider: 'LiberLiber' as const,
+          license: book.license,
+          licenseUrl: book.licenseUrl,
+        },
+      }));
+    } catch {
+      return [];
+    }
   },
 
   downloadText: async (book: ExternalBook): Promise<string> => {
@@ -463,22 +462,21 @@ export const BookSearchService = {
       return books.map((book, index) => (index === 0 ? { ...book, isbn: meta.isbn } : book));
     };
 
-    const sourceNames = ['Wikisource', 'Project Gutenberg', 'Liber Liber'] as const;
     const downloadableSettled = await Promise.allSettled([
       BookSearchService.searchWikisource(query),
       BookSearchService.searchGutenberg(query),
       BookSearchService.searchLiberLiber(query),
     ]);
     const downloadable = dedupe(
-      downloadableSettled.flatMap((result, index) => {
+      downloadableSettled.flatMap((result) => {
         if (result.status === 'fulfilled') return result.value.filter((book) => book.downloadSource);
-        console.error(`${sourceNames[index]} resolve error:`, result.reason);
         return [];
       })
     ).sort((a, b) => scoreMatch(b) - scoreMatch(a));
 
     if (downloadable.length > 0) return withIsbn(downloadable);
 
+    // Metadata catalogs (Open Library / Google Books / Archive) — soft-fail per source
     const catalog = await BookSearchService.unifiedSearch(query);
     return withIsbn(dedupe(catalog).sort((a, b) => scoreMatch(b) - scoreMatch(a)));
   },
@@ -487,15 +485,13 @@ export const BookSearchService = {
    * Combined search - Enhanced hierarchy and metadata enrichment
    */
   unifiedSearch: async (query: string): Promise<ExternalBook[]> => {
-    console.log(`[UnifiedSearch] Starting search for: ${query}`);
-
     const searchPromises = [
-      BookSearchService.searchWikisource(query).catch(e => { console.error("Wikisource Error", e); return []; }),
-      BookSearchService.searchLiberLiber(query).catch(e => { console.error("Liber Liber Error", e); return []; }),
-      BookSearchService.searchInternetArchive(query).catch(e => { console.error("IA Error", e); return []; }),
-      BookSearchService.searchGutenberg(query).catch(e => { console.error("PG Error", e); return []; }),
-      BookSearchService.searchGoogleBooks(query).catch(e => { console.error("GB Error", e); return []; }),
-      BookSearchService.searchOpenLibrary(query).catch(e => { console.error("OL Error", e); return []; })
+      BookSearchService.searchWikisource(query).catch(() => []),
+      BookSearchService.searchLiberLiber(query).catch(() => []),
+      BookSearchService.searchInternetArchive(query).catch(() => []),
+      BookSearchService.searchGutenberg(query).catch(() => []),
+      BookSearchService.searchGoogleBooks(query).catch(() => []),
+      BookSearchService.searchOpenLibrary(query).catch(() => []),
     ];
 
     const resultsArray = await Promise.all(searchPromises);
