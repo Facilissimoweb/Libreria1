@@ -20,11 +20,8 @@ const normalizeIsbn = (value?: string | null) => {
   return null;
 };
 
-const searchQuery = ({ title, author, isbn }: BuyLinkInput) => {
-  const normalizedIsbn = normalizeIsbn(isbn);
-  if (normalizedIsbn) return normalizedIsbn;
-  return [title, author].filter(Boolean).join(' ').trim();
-};
+const textQuery = ({ title, author }: BuyLinkInput) =>
+  [title, author].filter(Boolean).join(' ').trim();
 
 /**
  * Deep links to Italian commercial catalogs.
@@ -32,13 +29,15 @@ const searchQuery = ({ title, author, isbn }: BuyLinkInput) => {
  * whether a paper/ebook edition is available to buy. No affiliate APIs required.
  */
 export const getBuyLinks = (input: BuyLinkInput): BuyLink[] => {
-  const q = searchQuery(input);
+  const isbn = normalizeIsbn(input.isbn);
+  const text = textQuery(input);
+  // Prefer title+author: ISBN-only often points at a foreign/wrong edition.
+  // Keep ISBN alone only when title is missing.
+  const q = text || isbn;
   if (!q) return [];
 
   const encoded = encodeURIComponent(q);
-  const isbn = normalizeIsbn(input.isbn);
-
-  const hint = isbn ? 'Ricerca per ISBN' : 'Ricerca per titolo';
+  const hint = text ? (isbn ? 'Ricerca per titolo (ISBN noto)' : 'Ricerca per titolo') : 'Ricerca per ISBN';
 
   return [
     {
@@ -50,8 +49,9 @@ export const getBuyLinks = (input: BuyLinkInput): BuyLink[] => {
     {
       id: 'ibs',
       label: 'IBS',
-      // /ser/serp/ is the old catalog path and now 404s; current search is /search/?query=
-      url: `https://www.ibs.it/search/?query=${encoded}`,
+      // Trailing slash after /search/ is blocked by IBS CDN ("Access Denied").
+      // No-slash /search?query= matches what works in a real browser.
+      url: `https://www.ibs.it/search?query=${encoded}`,
       hint,
     },
     {
@@ -63,8 +63,10 @@ export const getBuyLinks = (input: BuyLinkInput): BuyLink[] => {
     {
       id: 'amazon',
       label: 'Amazon',
-      url: `https://www.amazon.it/s?k=${encoded}&i=stripbooks`,
-      hint,
+      url: isbn
+        ? `https://www.amazon.it/s?k=${encodeURIComponent(isbn)}&i=stripbooks`
+        : `https://www.amazon.it/s?k=${encoded}&i=stripbooks`,
+      hint: isbn ? 'Ricerca per ISBN' : hint,
     },
   ];
 };
