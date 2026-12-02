@@ -34,6 +34,10 @@ In Ricerca → **Cinema** puoi cercare film e documentari in italiano (locandine
 
 In Ricerca → **Arte** cerchi opere nei cataloghi del Metropolitan Museum of Art e dell’Art Institute of Chicago (nessuna chiave). Con `EUROPEANA_API_KEY` si aggiunge Europeana (migliaia di musei europei). In Ricerca → **Libri** → **Libri illustrati** filtri picture books / libri illustrati / cataloghi iconografici via Open Library e Internet Archive.
 
+### Musica (MusicBrainz)
+
+In Ricerca → **Musica** cerchi album e artisti su MusicBrainz (senza chiave API; User-Agent dedicato). Copertine da Cover Art Archive o Deezer; anteprima audio Deezer quando disponibile; link a YouTube, Spotify e Internet Archive.
+
 ## Configurazione Supabase
 
 Nel progetto Supabase, apri SQL Editor e esegui [SUPABASE_CONSOLIDATED.sql](SUPABASE_CONSOLIDATED.sql).

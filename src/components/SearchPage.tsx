@@ -2,13 +2,14 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Search, Compass, Heart, Sparkles, Filter, Leaf, Coffee, HelpCircle, X, CheckSquare,
-  Globe, Plus, Loader2, ExternalLink, ShoppingBag, ArrowRight, Clapperboard, Film, Palette,
+  Globe, Plus, Loader2, ExternalLink, ShoppingBag, ArrowRight, Clapperboard, Film, Palette, Music2,
 } from 'lucide-react';
 import { Book } from '../types';
 import { MOOD_READING_MAP } from '../data';
 import { BookSearchService, ExternalBook } from '../utils/bookSearch';
 import { MovieSearchService, CinemaTitle } from '../utils/movieSearch';
 import { ArtSearchService, ArtWork } from '../utils/artSearch';
+import { MusicSearchService, MusicTitle } from '../utils/musicSearch';
 import { BookService } from '../utils/database';
 import { useAuth } from '../context/AuthContext';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -35,7 +36,7 @@ export default function SearchPage({ books, onNavigateToLibrary }: SearchPagePro
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState('');
-  const [contentScope, setContentScope] = useState<'books' | 'cinema' | 'art'>('books');
+  const [contentScope, setContentScope] = useState<'books' | 'cinema' | 'art' | 'music'>('books');
   const [cinemaKind, setCinemaKind] = useState<'all' | 'documentary'>('all');
   const [cinemaResults, setCinemaResults] = useState<CinemaTitle[]>([]);
   const [cinemaAttribution, setCinemaAttribution] = useState<string | null>(null);
@@ -47,6 +48,12 @@ export default function SearchPage({ books, onNavigateToLibrary }: SearchPagePro
   const [isSearchingArt, setIsSearchingArt] = useState(false);
   const [artError, setArtError] = useState<string | null>(null);
   const [selectedArt, setSelectedArt] = useState<ArtWork | null>(null);
+  const [musicKind, setMusicKind] = useState<'album' | 'artist'>('album');
+  const [musicResults, setMusicResults] = useState<MusicTitle[]>([]);
+  const [musicAttribution, setMusicAttribution] = useState<string | null>(null);
+  const [isSearchingMusic, setIsSearchingMusic] = useState(false);
+  const [musicError, setMusicError] = useState<string | null>(null);
+  const [selectedMusic, setSelectedMusic] = useState<MusicTitle | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<'Tutti' | 'Classici' | 'Poesia' | 'Romanzi' | 'Filosofia'>('Tutti');
   const [detailTarget, setDetailTarget] = useState<DetailTarget | null>(null);
   const [isAddingManual, setIsAddingManual] = useState(false);
@@ -129,6 +136,26 @@ export default function SearchPage({ books, onNavigateToLibrary }: SearchPagePro
     }, 450);
     return () => clearTimeout(timer);
   }, [contentScope, searchQuery]);
+
+  useEffect(() => {
+    if (contentScope !== 'music') return;
+    const timer = setTimeout(async () => {
+      setIsSearchingMusic(true);
+      setMusicError(null);
+      try {
+        const data = await MusicSearchService.search(searchQuery, musicKind);
+        setMusicResults(data.results);
+        setMusicAttribution(data.attribution || null);
+        if (data.error) setMusicError(data.error);
+      } catch (error) {
+        setMusicResults([]);
+        setMusicError(error instanceof Error ? error.message : 'Ricerca musicale non disponibile.');
+      } finally {
+        setIsSearchingMusic(false);
+      }
+    }, 450);
+    return () => clearTimeout(timer);
+  }, [contentScope, searchQuery, musicKind]);
 
   useEffect(() => {
     if (contentScope !== 'books') return;
@@ -496,7 +523,7 @@ export default function SearchPage({ books, onNavigateToLibrary }: SearchPagePro
       <div className="space-y-4 text-center md:text-left pt-6 md:pt-10">
         <h1 className="font-serif text-3xl md:text-4xl text-on-surface font-semibold">Esplora la Galleria</h1>
         <p className="font-sans text-sm text-on-surface-variant/70">
-          Libri (anche illustrati), cinema e cataloghi d’arte da musei nel mondo.
+          Libri (anche illustrati), cinema, arte e musica da cataloghi aperti.
         </p>
         <div className="inline-flex flex-wrap rounded-full border border-surface-container-high bg-white p-1 gap-1">
           <button
@@ -526,6 +553,15 @@ export default function SearchPage({ books, onNavigateToLibrary }: SearchPagePro
           >
             <Palette className="w-3.5 h-3.5" /> Arte
           </button>
+          <button
+            type="button"
+            onClick={() => setContentScope('music')}
+            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-[10px] font-bold uppercase tracking-widest cursor-pointer ${
+              contentScope === 'music' ? 'bg-primary text-white' : 'text-on-surface-variant'
+            }`}
+          >
+            <Music2 className="w-3.5 h-3.5" /> Musica
+          </button>
         </div>
       </div>
 
@@ -546,7 +582,9 @@ export default function SearchPage({ books, onNavigateToLibrary }: SearchPagePro
                       ? 'Titolo, regista…'
                       : contentScope === 'art'
                         ? 'Artista, opera, museo…'
-                        : 'Titolo, autore...'
+                        : contentScope === 'music'
+                          ? 'Artista, album…'
+                          : 'Titolo, autore...'
                   }
                   className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white border border-surface-container-high focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all font-sans text-xs"
                 />
@@ -586,6 +624,31 @@ export default function SearchPage({ books, onNavigateToLibrary }: SearchPagePro
                 </span>
                 <p className="text-[10px] leading-relaxed text-on-surface-variant">
                   Musei aperti: Metropolitan Museum (NY) e Art Institute of Chicago. Con la chiave Europeana si aggiungono migliaia di collezioni europee.
+                </p>
+              </div>
+            ) : contentScope === 'music' ? (
+              <div className="space-y-3">
+                <span className="font-sans font-semibold text-xs tracking-wider uppercase text-on-surface-variant flex items-center gap-1.5 pb-1 border-b border-surface-container-high">
+                  <Music2 className="w-3.5 h-3.5 text-primary" /> Tipo
+                </span>
+                <div className="grid grid-cols-1 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setMusicKind('album')}
+                    className={`px-3 py-2 rounded-lg font-sans text-[10px] font-bold uppercase transition-all cursor-pointer ${musicKind === 'album' ? 'bg-primary text-white' : 'bg-surface border text-on-surface-variant'}`}
+                  >
+                    Album
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setMusicKind('artist')}
+                    className={`px-3 py-2 rounded-lg font-sans text-[10px] font-bold uppercase transition-all cursor-pointer ${musicKind === 'artist' ? 'bg-primary text-white' : 'bg-surface border text-on-surface-variant'}`}
+                  >
+                    Artisti
+                  </button>
+                </div>
+                <p className="text-[10px] leading-relaxed text-on-surface-variant">
+                  Catalogo MusicBrainz (senza chiave), copertine Cover Art Archive / Deezer, link a YouTube, Spotify e Internet Archive.
                 </p>
               </div>
             ) : (
@@ -830,6 +893,91 @@ export default function SearchPage({ books, onNavigateToLibrary }: SearchPagePro
                     <Palette className="w-10 h-10 text-on-surface-variant/40 mx-auto" />
                     <p className="font-serif text-lg text-on-surface">Nessuna opera trovata</p>
                     <p className="text-sm text-on-surface-variant">Prova un artista, un titolo o un museo.</p>
+                  </div>
+                )
+              )}
+            </>
+          ) : contentScope === 'music' ? (
+            <>
+              <div className="flex justify-between items-center px-2 gap-3 flex-wrap">
+                <span className="font-sans font-semibold text-xs text-on-surface-variant/70 tracking-widest uppercase">
+                  Musica ({musicResults.length})
+                </span>
+                {musicAttribution && (
+                  <span className="font-sans text-[10px] text-on-surface-variant/70 max-w-md text-right">
+                    {musicAttribution}
+                  </span>
+                )}
+              </div>
+
+              {isSearchingMusic && (
+                <div className="flex items-center gap-2 text-xs font-sans text-primary animate-pulse">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" /> Cerco in MusicBrainz…
+                </div>
+              )}
+
+              {musicError && (
+                <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">
+                  {musicError}
+                </p>
+              )}
+
+              {musicResults.length > 0 ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                  {musicResults.map((item, index) => {
+                    const tiltClass = index % 2 === 0 ? 'home-cover-tilt--left' : 'home-cover-tilt--right';
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => setSelectedMusic(item)}
+                        className="home-book-card group cursor-pointer text-left border-0 p-0"
+                      >
+                        <div className="home-shelf-card h-full flex flex-col items-center px-5 pt-7 pb-6">
+                          <div className={`home-cover-tilt ${tiltClass} mb-5`}>
+                            {item.coverUrl ? (
+                              <img
+                                src={item.coverUrl}
+                                alt={item.title}
+                                loading="lazy"
+                                className="home-cover w-full h-full object-cover rounded-sm book-shadow"
+                                onError={(event) => {
+                                  event.currentTarget.style.display = 'none';
+                                  const fallback = event.currentTarget.nextElementSibling;
+                                  if (fallback instanceof HTMLElement) fallback.hidden = false;
+                                }}
+                              />
+                            ) : null}
+                            <div
+                              hidden={Boolean(item.coverUrl)}
+                              className="w-full h-full rounded-sm bg-surface-container flex items-center justify-center book-shadow"
+                            >
+                              <Music2 className="w-8 h-8 text-on-surface-variant/40" />
+                            </div>
+                          </div>
+                          <div className="w-full space-y-1.5 text-center">
+                            <p className="font-sans text-[10px] uppercase tracking-widest text-on-surface-variant/70">
+                              {item.kind === 'artist' ? 'Artista' : item.type || 'Album'}
+                              {item.year ? ` · ${item.year}` : ''}
+                            </p>
+                            <h3 className="font-serif text-lg text-on-surface leading-snug group-hover:text-secondary transition-colors">
+                              {item.title}
+                            </h3>
+                            <p className="font-sans text-sm text-on-surface-variant/70 italic">
+                              {item.artist}
+                            </p>
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                !isSearchingMusic && (
+                  <div className="bg-white rounded-2xl py-12 px-6 border border-surface-container-high/45 text-center space-y-3">
+                    <Music2 className="w-10 h-10 text-on-surface-variant/40 mx-auto" />
+                    <p className="font-serif text-lg text-on-surface">Nessun risultato musicale</p>
+                    <p className="text-sm text-on-surface-variant">Prova un artista o un album, oppure passa ad Artisti.</p>
                   </div>
                 )
               )}
@@ -1700,6 +1848,91 @@ export default function SearchPage({ books, onNavigateToLibrary }: SearchPagePro
                 {artAttribution && (
                   <p className="font-sans text-[10px] text-on-surface-variant/60 border-t border-surface-container-high pt-4">
                     {artAttribution}
+                  </p>
+                )}
+              </div>
+            </motion.div>
+          </div>
+        )}
+
+        {selectedMusic && (
+          <div className="fixed inset-0 bg-black/30 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              className="bg-surface max-w-2xl w-full rounded-2xl overflow-hidden player-shadow border border-surface-container-high relative max-h-[90vh] flex flex-col"
+            >
+              <button
+                type="button"
+                onClick={() => setSelectedMusic(null)}
+                className="absolute top-4 right-4 p-2 bg-surface-container/50 hover:bg-surface-container rounded-full z-10 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+
+              <div className="overflow-y-auto p-6 md:p-8 space-y-6">
+                <div className="flex flex-col sm:flex-row gap-6">
+                  <div className="w-40 sm:w-48 flex-shrink-0 mx-auto sm:mx-0">
+                    {selectedMusic.coverUrl ? (
+                      <img
+                        src={selectedMusic.coverUrl}
+                        alt={selectedMusic.title}
+                        className="w-full rounded-lg shadow-md object-cover aspect-square"
+                      />
+                    ) : (
+                      <div className="w-full aspect-square rounded-lg bg-surface-container flex items-center justify-center">
+                        <Music2 className="w-10 h-10 text-on-surface-variant/40" />
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex-1 space-y-3 text-center sm:text-left">
+                    <span className="px-2.5 py-0.5 bg-primary-fixed text-on-primary-fixed-variant font-sans font-semibold text-[10px] tracking-widest uppercase rounded">
+                      {selectedMusic.kind === 'artist' ? 'Artista' : selectedMusic.type || 'Album'}
+                      {selectedMusic.year ? ` · ${selectedMusic.year}` : ''}
+                    </span>
+                    <h3 className="font-serif text-2xl text-on-surface font-medium">{selectedMusic.title}</h3>
+                    <p className="font-sans text-sm text-secondary italic">{selectedMusic.artist}</p>
+                  </div>
+                </div>
+
+                {selectedMusic.previewUrl && (
+                  <div className="border-t border-surface-container-high pt-4 space-y-2">
+                    <p className="font-sans text-[10px] font-bold uppercase tracking-widest text-on-surface-variant/70">
+                      Anteprima (Deezer)
+                    </p>
+                    <audio controls src={selectedMusic.previewUrl} className="w-full">
+                      Anteprima audio non supportata dal browser.
+                    </audio>
+                  </div>
+                )}
+
+                <div className="flex flex-wrap gap-2">
+                  <a
+                    href={selectedMusic.externalUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 bg-primary text-white rounded-xl text-xs font-bold uppercase tracking-widest cursor-pointer"
+                  >
+                    MusicBrainz <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                  {selectedMusic.links.map((link) => (
+                    <a
+                      key={link.id}
+                      href={link.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-surface-container-high bg-white px-3 py-1.5 text-[10px] font-bold uppercase tracking-widest text-on-surface-variant hover:border-primary hover:text-primary transition cursor-pointer"
+                    >
+                      {link.label}
+                      <ExternalLink className="w-2.5 h-2.5" />
+                    </a>
+                  ))}
+                </div>
+
+                {musicAttribution && (
+                  <p className="font-sans text-[10px] text-on-surface-variant/60 border-t border-surface-container-high pt-4">
+                    {musicAttribution}
                   </p>
                 )}
               </div>
