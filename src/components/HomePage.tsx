@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Sparkles,
@@ -29,33 +29,42 @@ interface HomePageProps {
 
 const FAQ_ITEMS = [
   {
-    question: 'Da dove comincio per usare la biblioteca?',
-    answer: 'Dal menu apri Ricerca e scegli “Testi gratuiti integrali” per trovare opere da importare. Dalla scheda puoi scaricare il testo e aggiungerlo alla Libreria; puoi anche caricare un tuo PDF o TXT. Apri poi il libro dalla Libreria per leggere e salvare i progressi.'
+    question: 'Da dove comincio?',
+    answer:
+      'Apri Ricerca: in Libri puoi importare testi gratuiti (Wikisource, Gutenberg, Liber Liber) o esplorare i cataloghi; in Cinema trovi film e documentari con piattaforme di visione. Dalla Home scorrono anche i tuoi titoli in Da Leggere, se hai fatto accesso.',
   },
   {
     question: 'Devo registrarmi?',
-    answer: 'Puoi esplorare il sito, ma per conservare i libri nella tua Libreria, i progressi di lettura e gli appunti ti serve un account. In registrazione, Supabase invia un’email di conferma: solo dopo averla aperta e confermata l’account è attivo e puoi accedere dall’Area personale.'
+    answer:
+      'Puoi esplorare liberamente. Per salvare libri, progressi e note serve un account. Dopo la registrazione Supabase invia un’email di conferma: solo dopo averla aperta l’account è attivo.',
   },
   {
-    question: 'Che cosa posso chiedere a Rù?',
-    answer: 'Rù è la guida letteraria della chat: puoi chiedere consigli di lettura, approfondimenti e parlare anche di altri argomenti. Gemini aiuta a comporre risposte ampie e organizzate in paragrafi, titoli ed elenchi. Puoi anche chiedere una lettura simbolica dei Tarocchi.'
+    question: 'Chi è Rù?',
+    answer:
+      'Rù è la guida letteraria della chat: consigli di lettura, approfondimenti, curiosità e, se vuoi, una lettura simbolica dei Tarocchi. Le risposte arrivano tramite Gemini.',
   },
   {
-    question: 'Come funziona il contesto della chat?',
-    answer: 'Rù usa Gemini e invia al servizio il contesto degli ultimi 20 messaggi della conversazione, così può rispondere tenendo conto di ciò che vi siete appena detti. Non consulta automaticamente i libri o le note della tua Libreria. La chat non conserva la conversazione dopo aver ricaricato la pagina, ma se accedi puoi salvarla nelle Note con il pulsante “Salva in Note”. Evita di condividere dati personali o sensibili.'
+    question: 'Come funziona la chat?',
+    answer:
+      'Rù tiene conto degli ultimi 20 messaggi della conversazione. Non legge da sola la tua Libreria. Ricaricando la pagina la chat si azzera; se sei connesso puoi salvarla in Note. Evita di condividere dati personali o sensibili.',
   },
   {
     question: 'Posso parlare invece di scrivere?',
-    answer: 'Sì: tocca l’icona del microfono nella chat e consenti l’accesso al microfono quando il browser lo richiede. La voce viene trascritta in testo e inviata a Rù; il riconoscimento vocale dipende dal browser e dai relativi permessi.'
+    answer:
+      'Sì: usa il microfono in chat e concedi il permesso al browser. La voce viene trascritta e inviata a Rù.',
   },
   {
-    question: 'Posso scaricare le risposte della chat?',
-    answer: 'Sotto ogni risposta di Rù trovi “Scarica”: salva quel singolo messaggio in formato TXT. Al momento non è disponibile il download in PDF né quello dell’intera conversazione.'
-  }
+    question: 'Posso scaricare le risposte?',
+    answer:
+      'Sotto ogni risposta di Rù c’è “Scarica” (TXT per quel messaggio). Non c’è ancora il download PDF né dell’intera conversazione.',
+  },
 ];
 
+const bookKey = (book: Pick<Book, 'title' | 'author'>) =>
+  `${book.title.toLowerCase().trim()}|${book.author.toLowerCase().trim()}`;
+
 export default function HomePage({ onNavigateToLibrary, onOpenChat }: HomePageProps) {
-  const { user, profile } = useAuth();
+  const { user } = useAuth();
   const queryClient = useQueryClient();
   const [selectedBook, setSelectedBook] = useState<Book | null>(null);
   const [matches, setMatches] = useState<ExternalBook[]>([]);
@@ -63,10 +72,10 @@ export default function HomePage({ onNavigateToLibrary, onOpenChat }: HomePagePr
   const [commerceIsbn, setCommerceIsbn] = useState<string | undefined>(undefined);
   const [isResolving, setIsResolving] = useState(false);
   const [resolveError, setResolveError] = useState<string | null>(null);
+  const [heroIndex, setHeroIndex] = useState(0);
 
   const curatedBooks = CURATED_HOME_BOOKS;
-  const heroBook = curatedBooks[0];
-  const recommendedBooks = curatedBooks.slice(1);
+  const recommendedBooks = curatedBooks.slice(0, 6);
 
   const openBookDetails = (book: Book) => {
     setSelectedBook(book);
@@ -86,6 +95,50 @@ export default function HomePage({ onNavigateToLibrary, onOpenChat }: HomePagePr
     queryFn: () => BookService.getUserReadings(user!.id),
     enabled: !!user,
   });
+
+  const toReadBooks = useMemo(() => {
+    return readings
+      .filter((reading) => reading.status === 'Da Leggere' && reading.book)
+      .map((reading) => ({
+        ...reading.book!,
+        status: 'Da Leggere' as const,
+        extraLabel: 'Da Leggere',
+        sourceType: reading.source_type,
+        filePath: reading.file_path,
+        externalUrl: reading.external_url || reading.book?.externalUrl,
+      }));
+  }, [readings]);
+
+  /** Hero carousel: user's Da Leggere first, then curated picks (deduped). */
+  const rotatingBooks = useMemo(() => {
+    const list: Book[] = [];
+    const seen = new Set<string>();
+    const add = (book: Book) => {
+      const key = bookKey(book);
+      if (seen.has(key)) return;
+      seen.add(key);
+      list.push(book);
+    };
+    toReadBooks.forEach(add);
+    curatedBooks.forEach(add);
+    const merged = list.length > 0 ? list : curatedBooks;
+    return merged.slice(0, 12);
+  }, [toReadBooks, curatedBooks]);
+
+  useEffect(() => {
+    setHeroIndex(0);
+  }, [rotatingBooks.length, user?.id]);
+
+  useEffect(() => {
+    if (rotatingBooks.length <= 1) return;
+    const timer = window.setInterval(() => {
+      setHeroIndex((index) => (index + 1) % rotatingBooks.length);
+    }, 6500);
+    return () => window.clearInterval(timer);
+  }, [rotatingBooks.length]);
+
+  const heroBook = rotatingBooks[heroIndex % rotatingBooks.length] ?? curatedBooks[0];
+  const heroIsToRead = heroBook?.extraLabel === 'Da Leggere' || heroBook?.status === 'Da Leggere';
 
   const isBookInLibrary = (title: string, author: string) =>
     readings.some(
@@ -232,7 +285,7 @@ export default function HomePage({ onNavigateToLibrary, onOpenChat }: HomePagePr
     }
   };
 
-  const currentReadings = readings.filter((r) => r.status === 'Da Leggere').slice(0, 3);
+  const currentReadings = toReadBooks.slice(0, 6);
   const selectedAlreadySaved = selectedBook
     ? isBookInLibrary(selectedBook.title, selectedBook.author) ||
       (activeMatch ? isBookInLibrary(activeMatch.title, activeMatch.author) : false)
@@ -255,7 +308,6 @@ export default function HomePage({ onNavigateToLibrary, onOpenChat }: HomePagePr
       transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
       className="space-y-20 md:space-y-28"
     >
-      {/* Gift hero: for Vale, not a product brand */}
       <section className="home-gift-hero px-4 md:px-16 pt-6 md:pt-10">
         <div
           className="home-gift-hero__wash"
@@ -268,9 +320,11 @@ export default function HomePage({ onNavigateToLibrary, onOpenChat }: HomePagePr
           {user && (
             <div className="mb-10 md:mb-14 flex flex-col sm:flex-row sm:items-end sm:justify-between gap-6">
               <div className="space-y-1">
-                <p className="font-serif text-2xl md:text-3xl text-on-surface">Ciao Vale</p>
+                <p className="font-serif text-2xl md:text-3xl text-on-surface">Ciao, sono Rù</p>
                 <p className="font-sans text-sm text-on-surface-variant/75">
-                  Le tue letture ti aspettano, quando vuoi.
+                  {toReadBooks.length > 0
+                    ? `Hai ${toReadBooks.length} ${toReadBooks.length === 1 ? 'titolo' : 'titoli'} in Da Leggere: scorrono anche qui in Home.`
+                    : 'Quando aggiungi titoli in Da Leggere, li farò scorrere anche qui.'}
                 </p>
               </div>
               <div className="flex gap-3 overflow-x-auto pb-1">
@@ -280,17 +334,17 @@ export default function HomePage({ onNavigateToLibrary, onOpenChat }: HomePagePr
                   </div>
                 ) : currentReadings.length > 0 ? (
                   <>
-                    {currentReadings.map((r) => (
+                    {currentReadings.map((book) => (
                       <button
-                        key={r.id}
+                        key={book.id}
                         type="button"
-                        onClick={onNavigateToLibrary}
+                        onClick={() => openBookDetails(book)}
                         className="flex-shrink-0 w-16 cursor-pointer text-left"
                       >
                         <img
-                          src={r.book?.coverUrl}
+                          src={book.coverUrl}
                           className="w-full aspect-[2/3] object-cover rounded-md shadow-sm mb-1"
-                          alt={r.book?.title || 'Libro'}
+                          alt={book.title || 'Libro'}
                         />
                       </button>
                     ))}
@@ -309,51 +363,84 @@ export default function HomePage({ onNavigateToLibrary, onOpenChat }: HomePagePr
           )}
 
           <div className="flex flex-col lg:flex-row items-center gap-10 lg:gap-16 pb-10 md:pb-16">
-            <motion.button
-              type="button"
-              initial={{ opacity: 0, y: 18 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
-              whileHover={{ y: -4 }}
-              onClick={() => openBookDetails(heroBook)}
-              className="relative w-full lg:w-[44%] flex justify-center cursor-pointer bg-transparent border-0 p-0"
-            >
-              <img
-                src={heroBook.coverUrl}
-                alt={heroBook.title}
-                width={900}
-                height={1348}
-                decoding="async"
-                className="home-cover w-full max-w-[280px] md:max-w-[320px] rounded-sm book-shadow object-cover"
-              />
-            </motion.button>
+            <div className="relative w-full lg:w-[44%] flex justify-center">
+              <AnimatePresence mode="wait">
+                <motion.button
+                  key={heroBook.id}
+                  type="button"
+                  initial={{ opacity: 0, y: 18 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -12 }}
+                  transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+                  whileHover={{ y: -4 }}
+                  onClick={() => openBookDetails(heroBook)}
+                  className="relative cursor-pointer bg-transparent border-0 p-0"
+                >
+                  <img
+                    src={heroBook.coverUrl}
+                    alt={heroBook.title}
+                    width={900}
+                    height={1348}
+                    decoding="async"
+                    className="home-cover w-full max-w-[280px] md:max-w-[320px] rounded-sm book-shadow object-cover"
+                  />
+                </motion.button>
+              </AnimatePresence>
+            </div>
 
-            <motion.div
-              initial={{ opacity: 0, y: 14 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.75, delay: 0.12, ease: [0.22, 1, 0.36, 1] }}
-              className="w-full lg:w-[56%] space-y-6 text-center lg:text-left"
-            >
+            <div className="w-full lg:w-[56%] space-y-6 text-center lg:text-left">
               <div className="space-y-4">
                 <h1 className="font-serif text-4xl md:text-6xl text-on-surface leading-[1.08] font-medium">
-                  Ciao Vale
+                  Ciao, sono Rù
                 </h1>
                 <p className="home-letter text-lg md:text-xl text-on-surface-variant max-w-xl mx-auto lg:mx-0">
-                  Qui trovi storie scelte per te — da aprire, tenere da parte, o andare a cercare tra gli scaffali.
+                  La tua guida tra libri, film e documentari: esplora, salva in Libreria e chiedimi consiglio quando vuoi.
                 </p>
               </div>
 
-              <div className="pt-2 space-y-2 max-w-xl mx-auto lg:mx-0">
-                <p className="font-serif text-2xl md:text-3xl text-on-surface leading-snug">
-                  {heroBook.title}
-                </p>
-                <p className="font-sans text-sm text-on-surface-variant/80 italic">
-                  di {heroBook.author}
-                </p>
-                <p className="font-sans text-sm md:text-base text-on-surface-variant/80 leading-relaxed pt-1">
-                  {heroBook.description}
-                </p>
-              </div>
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={`copy-${heroBook.id}`}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -8 }}
+                  transition={{ duration: 0.45 }}
+                  className="pt-2 space-y-2 max-w-xl mx-auto lg:mx-0"
+                >
+                  {heroIsToRead && (
+                    <span className="inline-flex px-2.5 py-0.5 rounded-full bg-secondary/15 text-secondary font-sans text-[10px] font-bold uppercase tracking-widest">
+                      Dalla tua lista Da Leggere
+                    </span>
+                  )}
+                  <p className="font-serif text-2xl md:text-3xl text-on-surface leading-snug">
+                    {heroBook.title}
+                  </p>
+                  <p className="font-sans text-sm text-on-surface-variant/80 italic">
+                    di {heroBook.author}
+                  </p>
+                  <p className="font-sans text-sm md:text-base text-on-surface-variant/80 leading-relaxed pt-1">
+                    {heroBook.description}
+                  </p>
+                </motion.div>
+              </AnimatePresence>
+
+              {rotatingBooks.length > 1 && (
+                <div className="flex items-center justify-center lg:justify-start gap-1.5 flex-wrap">
+                  {rotatingBooks.map((book, index) => (
+                    <button
+                      key={`dot-${book.id}`}
+                      type="button"
+                      onClick={() => setHeroIndex(index)}
+                      className={`h-1.5 rounded-full transition-all cursor-pointer ${
+                        index === heroIndex
+                          ? 'w-6 bg-secondary'
+                          : 'w-1.5 bg-on-surface-variant/30'
+                      }`}
+                      aria-label={`Mostra ${book.title}`}
+                    />
+                  ))}
+                </div>
+              )}
 
               <div className="pt-2 flex flex-wrap items-center justify-center lg:justify-start gap-3">
                 <button
@@ -368,23 +455,22 @@ export default function HomePage({ onNavigateToLibrary, onOpenChat }: HomePagePr
                   onClick={onOpenChat}
                   className="px-6 py-3 text-on-surface-variant font-sans text-sm underline-offset-4 hover:underline cursor-pointer"
                 >
-                  Oppure parla con Rù
+                  Parla con me
                 </button>
               </div>
-            </motion.div>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* Shelf cards: smaller tilted covers break the wall of images */}
       <section className="px-4 md:px-16">
         <div className="max-w-7xl mx-auto">
           <div className="mb-10 md:mb-14 max-w-2xl">
             <h2 className="font-serif text-3xl md:text-4xl text-on-surface font-medium">
-              Voci giapponesi da scoprire
+              In evidenza
             </h2>
             <p className="mt-3 font-sans text-sm md:text-base text-on-surface-variant/80 leading-relaxed">
-              Una selezione per te. Tocca una card: cerchiamo il titolo nelle fonti, così puoi importarlo o vedere dove acquistarlo.
+              Una selezione editoriale. Tocca una card: cerchiamo il titolo nelle fonti, così puoi importarlo o vedere dove acquistarlo.
             </p>
           </div>
 
@@ -432,12 +518,12 @@ export default function HomePage({ onNavigateToLibrary, onOpenChat }: HomePagePr
         <div className="max-w-2xl mx-auto">
           <div className="home-letter-card text-center space-y-5 px-6 py-9 md:px-10 md:py-11">
             <Sparkles className="w-5 h-5 text-secondary mx-auto" />
-            <p className="font-serif text-3xl md:text-4xl text-on-surface">Ciao Vale</p>
+            <p className="font-serif text-3xl md:text-4xl text-on-surface">Ciao, sono Rù</p>
             <p className="home-letter text-xl md:text-2xl text-on-surface">
-              Ho immaginato questo piccolo spazio per te: per la tua passione per la letteratura giapponese e per tutte le storie che aspettano di essere scoperte.
+              Questo è uno spazio per leggere, cercare e tenere traccia delle storie che ti interessano — libri, film e documentari.
             </p>
             <p className="font-sans text-sm text-on-surface-variant/75 leading-relaxed">
-              Spero che ogni libro qui ti regali un momento speciale.
+              Accedi per salvare i progressi; scrivimi in chat quando vuoi un consiglio.
             </p>
           </div>
         </div>
@@ -447,10 +533,10 @@ export default function HomePage({ onNavigateToLibrary, onOpenChat }: HomePagePr
         <div className="max-w-3xl mx-auto">
           <div className="mb-8 space-y-2">
             <h2 id="faq-title" className="font-serif text-3xl text-on-surface font-medium">
-              Se ti serve una mano
+              Informazioni
             </h2>
             <p className="font-sans text-sm text-on-surface-variant/80 leading-relaxed">
-              Come orientarti nella biblioteca e nella chat di Rù.
+              Come orientarti in Libreria, Ricerca e chat.
             </p>
           </div>
 
