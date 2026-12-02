@@ -58,6 +58,11 @@ const FAQ_ITEMS = [
     answer:
       'Sotto ogni risposta di Rù c’è “Scarica” (TXT per quel messaggio). Non c’è ancora il download PDF né dell’intera conversazione.',
   },
+  {
+    question: 'I download sono legali? Fate pirateria?',
+    answer:
+      'No. Rù non ospita né promuove copie abusive. Dove è possibile importare o scaricare un testo, lo facciamo solo da fonti che dichiarano pubblico dominio, licenze aperte (Creative Commons / open access) o altri usi leciti. Cinema, arte e musica puntano a cataloghi e piattaforme ufficiali: resta tua responsabilità rispettare i termini di ciascun sito e non circolare materiale protetto senza permesso.',
+  },
 ];
 
 const bookKey = (book: Pick<Book, 'title' | 'author'>) =>
@@ -539,6 +544,22 @@ export default function HomePage({ onNavigateToLibrary, onOpenChat }: HomePagePr
               Come orientarti in Libreria, Ricerca e chat.
             </p>
           </div>
+
+          <aside
+            className="mb-8 rounded-2xl border border-primary/15 bg-primary/5 px-5 py-4 space-y-2"
+            aria-label="Disclaimer sul diritto d’autore"
+          >
+            <p className="font-sans text-xs font-bold uppercase tracking-widest text-primary">
+              Diritto d’autore e uso lecito
+            </p>
+            <p className="font-sans text-sm text-on-surface-variant leading-relaxed">
+              Rù non fa pirateria: non distribuisce copie abusive di opere protette. I download e gli import,
+              dove disponibili, riguardano materiale in <strong className="font-semibold text-on-surface">pubblico dominio</strong>,
+              con <strong className="font-semibold text-on-surface">licenze aperte</strong> (Creative Commons / open access)
+              o altrimenti utilizzabile in modo lecito secondo le fonti. Ti chiediamo di gestire i file con responsabilità:
+              rispetta le licenze indicate e non condividere contenuti protetti senza autorizzazione.
+            </p>
+          </aside>
 
           <div className="space-y-3">
             {FAQ_ITEMS.map((item, index) => (
