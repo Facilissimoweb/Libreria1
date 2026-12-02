@@ -6,11 +6,13 @@ import chatHandler from './api/chat';
 import gutenbergHandler from './api/gutenberg';
 import liberliberHandler from './api/liberliber';
 import moviesHandler from './api/movies';
+import artHandler from './api/art';
 
 export default defineConfig(({mode}) => {
   const env = loadEnv(mode, process.cwd(), '');
   if (env.GEMINI_API_KEY) process.env.GEMINI_API_KEY = env.GEMINI_API_KEY;
   if (env.TMDB_API_KEY) process.env.TMDB_API_KEY = env.TMDB_API_KEY;
+  if (env.EUROPEANA_API_KEY) process.env.EUROPEANA_API_KEY = env.EUROPEANA_API_KEY;
 
   return {
     plugins: [
@@ -45,6 +47,14 @@ export default defineConfig(({mode}) => {
         configureServer(server) {
           server.middlewares.use('/api/movies', (request, response, next) => {
             moviesHandler(request, response).catch(next);
+          });
+        },
+      },
+      {
+        name: 'art-api-dev',
+        configureServer(server) {
+          server.middlewares.use('/api/art', (request, response, next) => {
+            artHandler(request, response).catch(next);
           });
         },
       },

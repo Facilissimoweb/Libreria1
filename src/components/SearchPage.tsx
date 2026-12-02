@@ -2,12 +2,13 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
   Search, Compass, Heart, Sparkles, Filter, Leaf, Coffee, HelpCircle, X, CheckSquare,
-  Globe, Plus, Loader2, ExternalLink, ShoppingBag, ArrowRight, Clapperboard, Film,
+  Globe, Plus, Loader2, ExternalLink, ShoppingBag, ArrowRight, Clapperboard, Film, Palette,
 } from 'lucide-react';
 import { Book } from '../types';
 import { MOOD_READING_MAP } from '../data';
 import { BookSearchService, ExternalBook } from '../utils/bookSearch';
 import { MovieSearchService, CinemaTitle } from '../utils/movieSearch';
+import { ArtSearchService, ArtWork } from '../utils/artSearch';
 import { BookService } from '../utils/database';
 import { useAuth } from '../context/AuthContext';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -34,17 +35,22 @@ export default function SearchPage({ books, onNavigateToLibrary }: SearchPagePro
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState('');
-  const [contentScope, setContentScope] = useState<'books' | 'cinema'>('books');
+  const [contentScope, setContentScope] = useState<'books' | 'cinema' | 'art'>('books');
   const [cinemaKind, setCinemaKind] = useState<'all' | 'documentary'>('all');
   const [cinemaResults, setCinemaResults] = useState<CinemaTitle[]>([]);
   const [cinemaAttribution, setCinemaAttribution] = useState<string | null>(null);
   const [isSearchingCinema, setIsSearchingCinema] = useState(false);
   const [cinemaError, setCinemaError] = useState<string | null>(null);
   const [selectedCinema, setSelectedCinema] = useState<CinemaTitle | null>(null);
+  const [artResults, setArtResults] = useState<ArtWork[]>([]);
+  const [artAttribution, setArtAttribution] = useState<string | null>(null);
+  const [isSearchingArt, setIsSearchingArt] = useState(false);
+  const [artError, setArtError] = useState<string | null>(null);
+  const [selectedArt, setSelectedArt] = useState<ArtWork | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<'Tutti' | 'Classici' | 'Poesia' | 'Romanzi' | 'Filosofia'>('Tutti');
   const [detailTarget, setDetailTarget] = useState<DetailTarget | null>(null);
   const [isAddingManual, setIsAddingManual] = useState(false);
-  const [searchMode, setSearchMode] = useState<'all' | 'downloadable'>('downloadable');
+  const [searchMode, setSearchMode] = useState<'all' | 'downloadable' | 'illustrated'>('downloadable');
 
   const [manualTitle, setManualTitle] = useState('');
   const [manualAuthor, setManualAuthor] = useState('');
@@ -105,9 +111,30 @@ export default function SearchPage({ books, onNavigateToLibrary }: SearchPagePro
   }, [contentScope, searchQuery, cinemaKind]);
 
   useEffect(() => {
+    if (contentScope !== 'art') return;
+    const timer = setTimeout(async () => {
+      setIsSearchingArt(true);
+      setArtError(null);
+      try {
+        const data = await ArtSearchService.search(searchQuery);
+        setArtResults(data.results);
+        setArtAttribution(data.attribution || null);
+        if (data.error) setArtError(data.error);
+      } catch (error) {
+        setArtResults([]);
+        setArtError(error instanceof Error ? error.message : 'Ricerca arte non disponibile.');
+      } finally {
+        setIsSearchingArt(false);
+      }
+    }, 450);
+    return () => clearTimeout(timer);
+  }, [contentScope, searchQuery]);
+
+  useEffect(() => {
     if (contentScope !== 'books') return;
     const timer = setTimeout(async () => {
-      if (searchQuery.length >= 3) {
+      const minChars = searchMode === 'illustrated' ? 2 : 3;
+      if (searchQuery.length >= minChars) {
         setIsSearchingExternal(true);
         setExternalSearchError(null);
         try {
@@ -132,6 +159,11 @@ export default function SearchPage({ books, onNavigateToLibrary }: SearchPagePro
                 ? `Ricerca parziale: ${unavailableSources.join(', ')} non ${unavailableSources.length === 1 ? 'è disponibile' : 'sono disponibili'}. Mostro comunque i risultati delle altre fonti.`
                 : null
             );
+          } else if (searchMode === 'illustrated') {
+            results = await BookSearchService.searchIllustrated(searchQuery);
+            if (results.length === 0) {
+              setExternalSearchError('Nessun libro illustrato trovato con questi termini. Prova un titolo, un illustratore o un soggetto.');
+            }
           } else {
             results = await BookSearchService.unifiedSearch(searchQuery);
           }
@@ -464,9 +496,9 @@ export default function SearchPage({ books, onNavigateToLibrary }: SearchPagePro
       <div className="space-y-4 text-center md:text-left pt-6 md:pt-10">
         <h1 className="font-serif text-3xl md:text-4xl text-on-surface font-semibold">Esplora la Galleria</h1>
         <p className="font-sans text-sm text-on-surface-variant/70">
-          Libri nei cataloghi, oppure film e documentari con trama, regia, piattaforme in Italia e all’estero, YouTube e Internet Archive.
+          Libri (anche illustrati), cinema e cataloghi d’arte da musei nel mondo.
         </p>
-        <div className="inline-flex rounded-full border border-surface-container-high bg-white p-1 gap-1">
+        <div className="inline-flex flex-wrap rounded-full border border-surface-container-high bg-white p-1 gap-1">
           <button
             type="button"
             onClick={() => setContentScope('books')}
@@ -485,6 +517,15 @@ export default function SearchPage({ books, onNavigateToLibrary }: SearchPagePro
           >
             <Clapperboard className="w-3.5 h-3.5" /> Cinema
           </button>
+          <button
+            type="button"
+            onClick={() => setContentScope('art')}
+            className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-full text-[10px] font-bold uppercase tracking-widest cursor-pointer ${
+              contentScope === 'art' ? 'bg-primary text-white' : 'text-on-surface-variant'
+            }`}
+          >
+            <Palette className="w-3.5 h-3.5" /> Arte
+          </button>
         </div>
       </div>
 
@@ -500,7 +541,13 @@ export default function SearchPage({ books, onNavigateToLibrary }: SearchPagePro
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder={contentScope === 'cinema' ? 'Titolo, regista…' : 'Titolo, autore...'}
+                  placeholder={
+                    contentScope === 'cinema'
+                      ? 'Titolo, regista…'
+                      : contentScope === 'art'
+                        ? 'Artista, opera, museo…'
+                        : 'Titolo, autore...'
+                  }
                   className="w-full pl-10 pr-4 py-2.5 rounded-xl bg-white border border-surface-container-high focus:border-primary focus:ring-1 focus:ring-primary outline-none transition-all font-sans text-xs"
                 />
                 <Search className="w-4 h-4 text-on-surface-variant/50 absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -532,6 +579,15 @@ export default function SearchPage({ books, onNavigateToLibrary }: SearchPagePro
                   Schede TMDB: locandina, trama, regia, piattaforme in Italia e all’estero, trailer YouTube e link a Internet Archive.
                 </p>
               </div>
+            ) : contentScope === 'art' ? (
+              <div className="space-y-3">
+                <span className="font-sans font-semibold text-xs tracking-wider uppercase text-on-surface-variant flex items-center gap-1.5 pb-1 border-b border-surface-container-high">
+                  <Palette className="w-3.5 h-3.5 text-primary" /> Cataloghi
+                </span>
+                <p className="text-[10px] leading-relaxed text-on-surface-variant">
+                  Musei aperti: Metropolitan Museum (NY) e Art Institute of Chicago. Con la chiave Europeana si aggiungono migliaia di collezioni europee.
+                </p>
+              </div>
             ) : (
               <>
                 <div className="space-y-3">
@@ -553,9 +609,18 @@ export default function SearchPage({ books, onNavigateToLibrary }: SearchPagePro
                     >
                       Testi gratuiti integrali
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => setSearchMode('illustrated')}
+                      className={`px-3 py-2 rounded-lg font-sans text-[10px] font-bold uppercase transition-all cursor-pointer ${searchMode === 'illustrated' ? 'bg-primary text-white' : 'bg-surface border text-on-surface-variant'}`}
+                    >
+                      Libri illustrati
+                    </button>
                   </div>
                   <p className="text-[10px] leading-relaxed text-on-surface-variant">
-                    Scrivi almeno 3 lettere per cercare nei cataloghi. Senza ricerca vedi la galleria: ogni testo si apre con fonti, import e dove acquistarlo.
+                    {searchMode === 'illustrated'
+                      ? 'Cerca picture books, libri illustrati e cataloghi con immagini (Open Library + Internet Archive).'
+                      : 'Scrivi almeno 3 lettere per cercare nei cataloghi. Senza ricerca vedi la galleria: ogni testo si apre con fonti, import e dove acquistarlo.'}
                   </p>
                 </div>
 
@@ -680,6 +745,91 @@ export default function SearchPage({ books, onNavigateToLibrary }: SearchPagePro
                     <Clapperboard className="w-10 h-10 text-on-surface-variant/40 mx-auto" />
                     <p className="font-serif text-lg text-on-surface">Nessun titolo trovato</p>
                     <p className="text-sm text-on-surface-variant">Prova un altro titolo o passa a Documentari.</p>
+                  </div>
+                )
+              )}
+            </>
+          ) : contentScope === 'art' ? (
+            <>
+              <div className="flex justify-between items-center px-2 gap-3 flex-wrap">
+                <span className="font-sans font-semibold text-xs text-on-surface-variant/70 tracking-widest uppercase">
+                  Arte ({artResults.length})
+                </span>
+                {artAttribution && (
+                  <span className="font-sans text-[10px] text-on-surface-variant/70 max-w-md text-right">
+                    {artAttribution}
+                  </span>
+                )}
+              </div>
+
+              {isSearchingArt && (
+                <div className="flex items-center gap-2 text-xs font-sans text-primary animate-pulse">
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" /> Cerco nei cataloghi museali…
+                </div>
+              )}
+
+              {artError && (
+                <p role="alert" className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">
+                  {artError}
+                </p>
+              )}
+
+              {artResults.length > 0 ? (
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+                  {artResults.map((work, index) => {
+                    const tiltClass = index % 2 === 0 ? 'home-cover-tilt--left' : 'home-cover-tilt--right';
+                    return (
+                      <button
+                        key={work.id}
+                        type="button"
+                        onClick={() => setSelectedArt(work)}
+                        className="home-book-card group cursor-pointer text-left border-0 p-0"
+                      >
+                        <div className="home-shelf-card h-full flex flex-col items-center px-5 pt-7 pb-6">
+                          <div className={`home-cover-tilt ${tiltClass} mb-5`}>
+                            {work.imageUrl ? (
+                              <img
+                                src={work.imageUrl}
+                                alt={work.title}
+                                loading="lazy"
+                                className="home-cover w-full h-full object-cover rounded-sm book-shadow"
+                                onError={(event) => {
+                                  event.currentTarget.style.display = 'none';
+                                  const fallback = event.currentTarget.nextElementSibling;
+                                  if (fallback instanceof HTMLElement) fallback.hidden = false;
+                                }}
+                              />
+                            ) : null}
+                            <div
+                              hidden={Boolean(work.imageUrl)}
+                              className="w-full h-full rounded-sm bg-surface-container flex items-center justify-center book-shadow"
+                            >
+                              <Palette className="w-8 h-8 text-on-surface-variant/40" />
+                            </div>
+                          </div>
+                          <div className="w-full space-y-1.5 text-center">
+                            <p className="font-sans text-[10px] uppercase tracking-widest text-on-surface-variant/70">
+                              {work.museum}
+                              {work.date ? ` · ${work.date}` : ''}
+                            </p>
+                            <h3 className="font-serif text-lg text-on-surface leading-snug group-hover:text-secondary transition-colors">
+                              {work.title}
+                            </h3>
+                            <p className="font-sans text-sm text-on-surface-variant/70 italic">
+                              {work.artist}
+                            </p>
+                          </div>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              ) : (
+                !isSearchingArt && (
+                  <div className="bg-white rounded-2xl py-12 px-6 border border-surface-container-high/45 text-center space-y-3">
+                    <Palette className="w-10 h-10 text-on-surface-variant/40 mx-auto" />
+                    <p className="font-serif text-lg text-on-surface">Nessuna opera trovata</p>
+                    <p className="text-sm text-on-surface-variant">Prova un artista, un titolo o un museo.</p>
                   </div>
                 )
               )}
@@ -1474,6 +1624,82 @@ export default function SearchPage({ books, onNavigateToLibrary }: SearchPagePro
                   <p className="font-sans text-[10px] text-on-surface-variant/60 border-t border-surface-container-high pt-4">
                     {cinemaAttribution
                       || 'Dati di esempio. Collega TMDB_API_KEY per risultati e piattaforme aggiornati.'}
+                  </p>
+                )}
+              </div>
+            </motion.div>
+          </div>
+        )}
+
+        {selectedArt && (
+          <div className="fixed inset-0 bg-black/30 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              className="bg-surface max-w-2xl w-full rounded-2xl overflow-hidden player-shadow border border-surface-container-high relative max-h-[90vh] flex flex-col"
+            >
+              <button
+                type="button"
+                onClick={() => setSelectedArt(null)}
+                className="absolute top-4 right-4 p-2 bg-surface-container/50 hover:bg-surface-container rounded-full z-10 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+
+              <div className="overflow-y-auto p-6 md:p-8 space-y-6">
+                <div className="flex flex-col sm:flex-row gap-6">
+                  <div className="w-40 sm:w-48 flex-shrink-0 mx-auto sm:mx-0">
+                    {selectedArt.imageUrl ? (
+                      <img
+                        src={selectedArt.imageUrl}
+                        alt={selectedArt.title}
+                        className="w-full rounded-lg shadow-md object-cover aspect-square"
+                      />
+                    ) : (
+                      <div className="w-full aspect-square rounded-lg bg-surface-container flex items-center justify-center">
+                        <Palette className="w-10 h-10 text-on-surface-variant/40" />
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex-1 space-y-3 text-center sm:text-left">
+                    <span className="px-2.5 py-0.5 bg-primary-fixed text-on-primary-fixed-variant font-sans font-semibold text-[10px] tracking-widest uppercase rounded">
+                      {selectedArt.museum}
+                    </span>
+                    <h3 className="font-serif text-2xl text-on-surface font-medium">{selectedArt.title}</h3>
+                    <p className="font-sans text-sm text-secondary italic">{selectedArt.artist}</p>
+                    {selectedArt.date && (
+                      <p className="font-sans text-xs text-on-surface-variant">{selectedArt.date}</p>
+                    )}
+                    {selectedArt.medium && (
+                      <p className="font-sans text-xs text-on-surface-variant">{selectedArt.medium}</p>
+                    )}
+                    {selectedArt.place && (
+                      <p className="font-sans text-xs text-on-surface-variant/80">{selectedArt.place}</p>
+                    )}
+                  </div>
+                </div>
+
+                {selectedArt.license && (
+                  <p className="font-sans text-xs text-on-surface-variant border-t border-surface-container-high pt-4">
+                    Licenza / diritti: {selectedArt.license}
+                  </p>
+                )}
+
+                <div className="flex flex-wrap gap-3">
+                  <a
+                    href={selectedArt.externalUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 bg-primary text-white rounded-xl text-xs font-bold uppercase tracking-widest cursor-pointer"
+                  >
+                    Apri scheda museo <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                </div>
+
+                {artAttribution && (
+                  <p className="font-sans text-[10px] text-on-surface-variant/60 border-t border-surface-container-high pt-4">
+                    {artAttribution}
                   </p>
                 )}
               </div>

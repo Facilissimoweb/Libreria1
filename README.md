@@ -20,14 +20,19 @@ View your app in AI Studio: https://ai.studio/apps/939035cf-4bd6-4efd-9987-f4bbc
    - `VITE_SUPABASE_ANON_KEY`
    - `GEMINI_API_KEY` per la chat Rù (chiave server-side; non usare il prefisso `VITE_`)
    - `TMDB_API_KEY` per film/documentari e piattaforme IT (chiave server-side; senza chiave la ricerca Cinema usa dati di esempio)
+   - `EUROPEANA_API_KEY` (opzionale) per ampliare Ricerca → Arte ai musei europei; Met e Art Institute of Chicago funzionano senza chiave
 3. Run the app:
    `npm run dev`
 
-In Vercel, configura `GEMINI_API_KEY` e `TMDB_API_KEY` in Environment Variables per Production e Preview. La chat usa Gemini 3.5 Flash-Lite; la quota gratuita ha limiti e Google può usare i contenuti per migliorare i propri prodotti. Le richieste passano da `/api/chat` e `/api/movies`, quindi le chiavi non vengono inviate al browser.
+In Vercel, configura `GEMINI_API_KEY`, `TMDB_API_KEY` e (opzionale) `EUROPEANA_API_KEY` in Environment Variables per Production e Preview. La chat usa Gemini 3.5 Flash-Lite; la quota gratuita ha limiti e Google può usare i contenuti per migliorare i propri prodotti. Le richieste passano da `/api/chat`, `/api/movies` e `/api/art`, quindi le chiavi non vengono inviate al browser.
 
 ### Cinema (TMDB)
 
 In Ricerca → **Cinema** puoi cercare film e documentari in italiano (locandine, trama, regia, genere) e vedere dove sono disponibili in streaming/noleggio/acquisto in Italia e all’estero (USA, UK, Francia, Germania, Spagna via JustWatch/TMDB). Ogni scheda include trailer YouTube (da TMDB) e link a ricerca YouTube / Internet Archive. Senza `TMDB_API_KEY` l’app mostra titoli di esempio.
+
+### Arte e libri illustrati
+
+In Ricerca → **Arte** cerchi opere nei cataloghi del Metropolitan Museum of Art e dell’Art Institute of Chicago (nessuna chiave). Con `EUROPEANA_API_KEY` si aggiunge Europeana (migliaia di musei europei). In Ricerca → **Libri** → **Libri illustrati** filtri picture books / libri illustrati / cataloghi iconografici via Open Library e Internet Archive.
 
 ## Configurazione Supabase
 

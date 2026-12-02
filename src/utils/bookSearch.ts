@@ -103,6 +103,86 @@ export const BookSearchService = {
   },
 
   /**
+   * Illustrated / picture books via Open Library subjects + Internet Archive texts.
+   */
+  searchIllustrated: async (query: string): Promise<ExternalBook[]> => {
+    if (!query || query.length < 2) return [];
+
+    const openLibraryQuery = [
+      `(${query})`,
+      '(subject:"Illustrated books" OR subject:"Picture books" OR subject:"Libri illustrati" OR subject:illustration OR subject:"artists\' books")',
+    ].join(' AND ');
+
+    const [olSettled, iaSettled] = await Promise.allSettled([
+      fetch(
+        `https://openlibrary.org/search.json?q=${encodeURIComponent(openLibraryQuery)}&limit=12`
+      ).then(async (response) => {
+        if (!response.ok) throw new Error(`Open Library HTTP ${response.status}`);
+        return response.json();
+      }),
+      fetch(
+        `https://archive.org/advancedsearch.php?q=${encodeURIComponent(
+          `(${query}) AND mediatype:texts AND (subject:illustrated OR subject:"picture books" OR subject:"art catalog" OR subject:catalogue OR collection:americana OR collection:europeanlibraries)`
+        )}&fl[]=identifier,title,creator,description,subject&rows=10&output=json`
+      ).then(async (response) => {
+        if (!response.ok) throw new Error(`Internet Archive HTTP ${response.status}`);
+        return response.json();
+      }),
+    ]);
+
+    const results: ExternalBook[] = [];
+
+    if (olSettled.status === 'fulfilled') {
+      const docs = Array.isArray(olSettled.value?.docs) ? olSettled.value.docs : [];
+      for (const doc of docs) {
+        results.push({
+          id: `ol-ill-${String(doc.key || '').replace('/works/', '')}`,
+          title: doc.title || 'Senza titolo',
+          author: doc.author_name ? doc.author_name[0] : 'Autore sconosciuto',
+          coverUrl: doc.cover_i
+            ? `https://covers.openlibrary.org/b/id/${doc.cover_i}-L.jpg`
+            : FALLBACK_COVER,
+          category: 'Romanzi',
+          description: doc.first_sentence
+            ? (Array.isArray(doc.first_sentence) ? doc.first_sentence[0] : doc.first_sentence)
+            : 'Libro illustrato / con apparato iconografico (Open Library).',
+          source: 'OpenLibrary',
+          externalUrl: `https://openlibrary.org${doc.key}`,
+          isbn: pickIsbn(doc.isbn?.[0], doc.isbn_13?.[0], doc.isbn_10?.[0]),
+          extraLabel: 'Illustrato',
+        });
+      }
+    }
+
+    if (iaSettled.status === 'fulfilled') {
+      const docs = iaSettled.value?.response?.docs;
+      if (Array.isArray(docs)) {
+        for (const doc of docs) {
+          results.push({
+            id: `ia-ill-${doc.identifier}`,
+            title: doc.title || 'Senza titolo',
+            author: doc.creator
+              ? (Array.isArray(doc.creator) ? doc.creator[0] : doc.creator)
+              : 'Autore sconosciuto',
+            coverUrl: `https://archive.org/services/img/${doc.identifier}`,
+            category: 'Classici',
+            description: doc.description
+              ? (Array.isArray(doc.description)
+                ? String(doc.description[0]).substring(0, 200)
+                : String(doc.description).substring(0, 200))
+              : 'Catalogo / volume illustrato da Internet Archive.',
+            source: 'InternetArchive',
+            externalUrl: `https://archive.org/details/${doc.identifier}`,
+            extraLabel: 'Illustrato',
+          });
+        }
+      }
+    }
+
+    return results;
+  },
+
+  /**
    * Search on Internet Archive
    */
   searchInternetArchive: async (query: string): Promise<ExternalBook[]> => {
