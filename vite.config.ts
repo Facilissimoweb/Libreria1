@@ -7,6 +7,7 @@ import gutenbergHandler from './api/gutenberg';
 import liberliberHandler from './api/liberliber';
 import moviesHandler from './api/movies';
 import artHandler from './api/art';
+import musicHandler from './api/music';
 
 export default defineConfig(({mode}) => {
   const env = loadEnv(mode, process.cwd(), '');
@@ -55,6 +56,14 @@ export default defineConfig(({mode}) => {
         configureServer(server) {
           server.middlewares.use('/api/art', (request, response, next) => {
             artHandler(request, response).catch(next);
+          });
+        },
+      },
+      {
+        name: 'music-api-dev',
+        configureServer(server) {
+          server.middlewares.use('/api/music', (request, response, next) => {
+            musicHandler(request, response).catch(next);
           });
         },
       },
