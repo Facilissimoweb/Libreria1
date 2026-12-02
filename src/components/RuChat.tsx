@@ -70,7 +70,7 @@ export default function RuChat({ isOpen, onOpen, onClose, onNavigateToProfile }:
   const [messages, setMessages] = useState<Message[]>([
     {
       role: 'assistant',
-      content: "Benvenuta :). Sono Rù, la tua guida letteraria.\n\nFelice di essere qui con te in questo spazio creato apposta per te.\n\nAmo perdermi tra le pagine dei libri, ma adoro esplorare anche ogni piccola meraviglia della vita, dai gatti al profumo del mare. Sono qui per ascoltarti, consigliarti e rendere speciale la tua giornata.\n\n**I miei strumenti per te**\n\n✦ Puoi scrivermi o usare il **microfono** sempre visibile per parlarmi.\n\n✦ Chiedimi pure un **consulto di Tarocchi** se desideri una riflessione simbolica.\n\nCome posso accompagnarti oggi nella ricerca di bellezza?"
+      content: "Ciao, sono Rù — la guida letteraria di questo spazio.\n\nPosso consigliarti letture, aiutarti a orientarti tra libri, film e documentari, e ascoltare ciò che cerchi.\n\n**Cosa puoi fare qui**\n\n✦ Scrivimi oppure usa il **microfono** per parlarmi.\n\n✦ Chiedimi un **consulto di Tarocchi** se vuoi una riflessione simbolica.\n\nDa dove partiamo oggi?"
     }
   ]);
   const [input, setInput] = useState('');
