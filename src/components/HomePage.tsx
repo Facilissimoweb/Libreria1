@@ -12,6 +12,8 @@ import {
   ExternalLink,
   Search,
   ShoppingBag,
+  Palette,
+  RefreshCw,
 } from 'lucide-react';
 import { Book } from '../types';
 import { CURATED_HOME_BOOKS } from '../data';
@@ -20,6 +22,41 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { BookService } from '../utils/database';
 import { BookSearchService, ExternalBook } from '../utils/bookSearch';
 import { getBuyLinks } from '../utils/buyLinks';
+import { ArtSearchService, ArtWork } from '../utils/artSearch';
+
+const FEATURED_ART_QUERIES = [
+  'impressionism',
+  'renaissance painting',
+  'japanese woodblock',
+  'landscape oil',
+  'portrait painting',
+  'sculpture marble',
+  'still life',
+  'medieval manuscript',
+  'photography portrait',
+  'drawing ink',
+  'dutch golden age',
+  'modern sculpture',
+  'water lily',
+  'egyptian art',
+  'baroque painting',
+];
+
+const shuffleList = <T,>(items: T[]): T[] => {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+};
+
+const pickArtQuery = (exclude?: string) => {
+  const pool = exclude
+    ? FEATURED_ART_QUERIES.filter((query) => query !== exclude)
+    : FEATURED_ART_QUERIES;
+  return pool[Math.floor(Math.random() * pool.length)] || FEATURED_ART_QUERIES[0];
+};
 
 interface HomePageProps {
   books: Book[];
@@ -78,12 +115,25 @@ export default function HomePage({ onNavigateToLibrary, onOpenChat }: HomePagePr
   const [isResolving, setIsResolving] = useState(false);
   const [resolveError, setResolveError] = useState<string | null>(null);
   const [heroIndex, setHeroIndex] = useState(0);
+  const [featuredArt, setFeaturedArt] = useState<ArtWork[]>([]);
+  const [featuredArtQuery, setFeaturedArtQuery] = useState(() => pickArtQuery());
+  const [featuredArtAttribution, setFeaturedArtAttribution] = useState<string | undefined>();
+  const [isLoadingFeaturedArt, setIsLoadingFeaturedArt] = useState(true);
+  const [featuredArtError, setFeaturedArtError] = useState<string | null>(null);
+  const [selectedArt, setSelectedArt] = useState<ArtWork | null>(null);
+  const [artRefreshKey, setArtRefreshKey] = useState(0);
 
   const curatedBooks = CURATED_HOME_BOOKS;
-  const recommendedBooks = curatedBooks.slice(0, 6);
 
   const openBookDetails = (book: Book) => {
     setSelectedBook(book);
+  };
+
+  const closeArtDetails = () => setSelectedArt(null);
+
+  const refreshFeaturedArt = () => {
+    setFeaturedArtQuery((current) => pickArtQuery(current));
+    setArtRefreshKey((key) => key + 1);
   };
 
   const closeBookDetails = () => {
@@ -141,6 +191,40 @@ export default function HomePage({ onNavigateToLibrary, onOpenChat }: HomePagePr
     }, 6500);
     return () => window.clearInterval(timer);
   }, [rotatingBooks.length]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const loadFeaturedArt = async () => {
+      setIsLoadingFeaturedArt(true);
+      setFeaturedArtError(null);
+      try {
+        const response = await ArtSearchService.search(featuredArtQuery);
+        if (cancelled) return;
+        const withImage = response.results.filter((work) => Boolean(work.imageUrl));
+        const pool = withImage.length > 0 ? withImage : response.results;
+        const picked = shuffleList(pool).slice(0, 6);
+        if (picked.length === 0) {
+          setFeaturedArtError('Nessuna opera disponibile al momento.');
+          setFeaturedArt([]);
+        } else {
+          setFeaturedArt(picked);
+        }
+        setFeaturedArtAttribution(response.attribution || response.error);
+      } catch (error) {
+        if (cancelled) return;
+        setFeaturedArt([]);
+        setFeaturedArtError(
+          error instanceof Error ? error.message : 'Cataloghi d’arte non disponibili al momento.'
+        );
+      } finally {
+        if (!cancelled) setIsLoadingFeaturedArt(false);
+      }
+    };
+    void loadFeaturedArt();
+    return () => {
+      cancelled = true;
+    };
+  }, [featuredArtQuery, artRefreshKey]);
 
   const heroBook = rotatingBooks[heroIndex % rotatingBooks.length] ?? curatedBooks[0];
   const heroIsToRead = heroBook?.extraLabel === 'Da Leggere' || heroBook?.status === 'Da Leggere';
@@ -468,54 +552,112 @@ export default function HomePage({ onNavigateToLibrary, onOpenChat }: HomePagePr
         </div>
       </section>
 
-      <section className="px-4 md:px-16">
+      <section className="px-4 md:px-16" aria-labelledby="featured-art-title">
         <div className="max-w-7xl mx-auto">
-          <div className="mb-10 md:mb-14 max-w-2xl">
-            <h2 className="font-serif text-3xl md:text-4xl text-on-surface font-medium">
-              In evidenza
-            </h2>
-            <p className="mt-3 font-sans text-sm md:text-base text-on-surface-variant/80 leading-relaxed">
-              Una selezione editoriale. Tocca una card: cerchiamo il titolo nelle fonti, così puoi importarlo o vedere dove acquistarlo.
-            </p>
+          <div className="mb-10 md:mb-14 flex flex-col md:flex-row md:items-end md:justify-between gap-4">
+            <div className="max-w-2xl">
+              <h2
+                id="featured-art-title"
+                className="font-serif text-3xl md:text-4xl text-on-surface font-medium"
+              >
+                In evidenza
+              </h2>
+              <p className="mt-3 font-sans text-sm md:text-base text-on-surface-variant/80 leading-relaxed">
+                Opere dai cataloghi museali (Met, Art Institute of Chicago). A ogni visita ne scegliamo altre a caso —
+                i libri restano nell’hero. Tocca una card per aprire la scheda ufficiale.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={refreshFeaturedArt}
+              disabled={isLoadingFeaturedArt}
+              className="inline-flex items-center gap-2 self-start md:self-auto rounded-full border border-primary/20 bg-white/70 px-4 py-2 font-sans text-xs font-semibold uppercase tracking-widest text-primary transition hover:bg-primary hover:text-white disabled:opacity-50 cursor-pointer"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${isLoadingFeaturedArt ? 'animate-spin' : ''}`} />
+              Altra selezione
+            </button>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 md:gap-7">
-            {recommendedBooks.map((book, index) => {
-              const tiltClass = index % 2 === 0 ? 'home-cover-tilt--left' : 'home-cover-tilt--right';
-              return (
-                <motion.button
-                  key={book.id}
-                  type="button"
-                  initial={{ opacity: 0, y: 16 }}
-                  whileInView={{ opacity: 1, y: 0 }}
-                  viewport={{ once: true, margin: '-40px' }}
-                  transition={{ delay: index * 0.06, duration: 0.45 }}
-                  onClick={() => openBookDetails(book)}
-                  className="home-book-card group cursor-pointer text-left border-0 p-0"
-                >
-                  <div className="home-shelf-card h-full flex flex-col items-center px-5 pt-7 pb-6 md:px-6 md:pt-8 md:pb-7">
-                    <div className={`home-cover-tilt ${tiltClass} mb-5`}>
-                      <img
-                        src={book.coverUrl}
-                        alt={book.title}
-                        width={900}
-                        height={1400}
-                        loading="lazy"
-                        decoding="async"
-                        className="home-cover w-full h-full object-cover rounded-sm book-shadow"
-                      />
+          {isLoadingFeaturedArt && featuredArt.length === 0 ? (
+            <div className="flex items-center justify-center gap-2 py-16 text-primary/70 text-sm">
+              <Loader2 className="w-5 h-5 animate-spin" />
+              Carico opere dai musei…
+            </div>
+          ) : featuredArtError && featuredArt.length === 0 ? (
+            <div className="rounded-2xl border border-surface-container-high bg-white px-6 py-12 text-center space-y-3">
+              <Palette className="w-10 h-10 text-on-surface-variant/40 mx-auto" />
+              <p className="font-serif text-lg text-on-surface">Cataloghi non disponibili</p>
+              <p className="font-sans text-sm text-on-surface-variant">{featuredArtError}</p>
+              <button
+                type="button"
+                onClick={refreshFeaturedArt}
+                className="inline-flex items-center gap-2 rounded-full bg-primary px-4 py-2 text-xs font-bold uppercase tracking-widest text-white cursor-pointer"
+              >
+                Riprova
+              </button>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5 md:gap-7">
+              {featuredArt.map((work, index) => {
+                const tiltClass = index % 2 === 0 ? 'home-cover-tilt--left' : 'home-cover-tilt--right';
+                return (
+                  <motion.button
+                    key={work.id}
+                    type="button"
+                    initial={{ opacity: 0, y: 16 }}
+                    whileInView={{ opacity: 1, y: 0 }}
+                    viewport={{ once: true, margin: '-40px' }}
+                    transition={{ delay: index * 0.06, duration: 0.45 }}
+                    onClick={() => setSelectedArt(work)}
+                    className="home-book-card group cursor-pointer text-left border-0 p-0"
+                  >
+                    <div className="home-shelf-card h-full flex flex-col items-center px-5 pt-7 pb-6 md:px-6 md:pt-8 md:pb-7">
+                      <div className={`home-cover-tilt ${tiltClass} mb-5`}>
+                        {work.imageUrl ? (
+                          <img
+                            src={work.imageUrl}
+                            alt={work.title}
+                            width={900}
+                            height={1400}
+                            loading="lazy"
+                            decoding="async"
+                            className="home-cover w-full h-full object-cover rounded-sm book-shadow"
+                            onError={(event) => {
+                              event.currentTarget.style.display = 'none';
+                              const fallback = event.currentTarget.nextElementSibling;
+                              if (fallback instanceof HTMLElement) fallback.hidden = false;
+                            }}
+                          />
+                        ) : null}
+                        <div
+                          hidden={Boolean(work.imageUrl)}
+                          className="w-full h-full rounded-sm bg-surface-container flex items-center justify-center book-shadow"
+                        >
+                          <Palette className="w-8 h-8 text-on-surface-variant/40" />
+                        </div>
+                      </div>
+                      <div className="w-full space-y-1.5 text-center">
+                        <p className="font-sans text-[10px] uppercase tracking-widest text-on-surface-variant/70">
+                          {work.museum}
+                          {work.date ? ` · ${work.date}` : ''}
+                        </p>
+                        <h3 className="font-serif text-lg md:text-xl text-on-surface leading-snug group-hover:text-secondary transition-colors">
+                          {work.title}
+                        </h3>
+                        <p className="font-sans text-sm text-on-surface-variant/70 italic">{work.artist}</p>
+                      </div>
                     </div>
-                    <div className="w-full space-y-1.5 text-center">
-                      <h3 className="font-serif text-lg md:text-xl text-on-surface leading-snug group-hover:text-secondary transition-colors">
-                        {book.title}
-                      </h3>
-                      <p className="font-sans text-sm text-on-surface-variant/70 italic">{book.author}</p>
-                    </div>
-                  </div>
-                </motion.button>
-              );
-            })}
-          </div>
+                  </motion.button>
+                );
+              })}
+            </div>
+          )}
+
+          {featuredArtAttribution && featuredArt.length > 0 && (
+            <p className="mt-6 font-sans text-[10px] text-on-surface-variant/60 max-w-3xl">
+              {featuredArtAttribution}
+            </p>
+          )}
         </div>
       </section>
 
@@ -597,6 +739,82 @@ export default function HomePage({ onNavigateToLibrary, onOpenChat }: HomePagePr
       </section>
 
       <AnimatePresence>
+        {selectedArt && (
+          <div className="fixed inset-0 bg-black/30 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+            <motion.div
+              initial={{ scale: 0.95, opacity: 0 }}
+              animate={{ scale: 1, opacity: 1 }}
+              exit={{ scale: 0.95, opacity: 0 }}
+              className="bg-surface max-w-2xl w-full rounded-2xl overflow-hidden player-shadow border border-surface-container-high relative max-h-[90vh] flex flex-col"
+            >
+              <button
+                type="button"
+                onClick={closeArtDetails}
+                className="absolute top-4 right-4 p-2 bg-surface-container/50 hover:bg-surface-container rounded-full text-on-surface-variant hover:text-on-surface transition-all cursor-pointer z-10"
+              >
+                <X className="w-4 h-4" />
+              </button>
+
+              <div className="overflow-y-auto p-6 md:p-8 space-y-6">
+                <div className="flex flex-col sm:flex-row gap-6">
+                  <div className="w-40 sm:w-48 flex-shrink-0 mx-auto sm:mx-0">
+                    {selectedArt.imageUrl ? (
+                      <img
+                        src={selectedArt.imageUrl}
+                        alt={selectedArt.title}
+                        className="w-full rounded-lg shadow-md object-cover aspect-square"
+                      />
+                    ) : (
+                      <div className="w-full aspect-square rounded-lg bg-surface-container flex items-center justify-center">
+                        <Palette className="w-10 h-10 text-on-surface-variant/40" />
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex-1 space-y-3 text-center sm:text-left">
+                    <span className="px-2.5 py-0.5 bg-primary-fixed text-on-primary-fixed-variant font-sans font-semibold text-[10px] tracking-widest uppercase rounded">
+                      {selectedArt.museum}
+                    </span>
+                    <h3 className="font-serif text-2xl text-on-surface font-medium">{selectedArt.title}</h3>
+                    <p className="font-sans text-sm text-secondary italic">{selectedArt.artist}</p>
+                    {selectedArt.date && (
+                      <p className="font-sans text-xs text-on-surface-variant">{selectedArt.date}</p>
+                    )}
+                    {selectedArt.medium && (
+                      <p className="font-sans text-xs text-on-surface-variant">{selectedArt.medium}</p>
+                    )}
+                    {selectedArt.place && (
+                      <p className="font-sans text-xs text-on-surface-variant/80">{selectedArt.place}</p>
+                    )}
+                  </div>
+                </div>
+
+                {selectedArt.license && (
+                  <p className="font-sans text-xs text-on-surface-variant border-t border-surface-container-high pt-4">
+                    Licenza / diritti: {selectedArt.license}
+                  </p>
+                )}
+
+                <div className="flex flex-wrap gap-3">
+                  <a
+                    href={selectedArt.externalUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 bg-primary text-white rounded-xl text-xs font-bold uppercase tracking-widest cursor-pointer"
+                  >
+                    Apri scheda museo <ExternalLink className="w-3.5 h-3.5" />
+                  </a>
+                </div>
+
+                {featuredArtAttribution && (
+                  <p className="font-sans text-[10px] text-on-surface-variant/60 border-t border-surface-container-high pt-4">
+                    {featuredArtAttribution}
+                  </p>
+                )}
+              </div>
+            </motion.div>
+          </div>
+        )}
+
         {selectedBook && (
           <div className="fixed inset-0 bg-black/30 backdrop-blur-sm z-50 flex items-center justify-center p-4">
             <motion.div
